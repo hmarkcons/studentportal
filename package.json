@@ -72,6 +72,7 @@
     "check:tasks": "node scripts/verify-tasks.mjs",
     "check:gmailrecovery": "node scripts/verify-gmail-recovery.mjs",
     "check:studentlogins": "node scripts/verify-student-logins.mjs",
+    "check:gmailvisibility": "node scripts/verify-gmail-visibility.mjs",
     "check:emailtemplates": "node scripts/verify-email-templates.mjs",
     "check:emailaudience": "node scripts/verify-email-audience.mjs",
     "check:emailcampaigns": "node scripts/verify-email-campaigns.mjs",

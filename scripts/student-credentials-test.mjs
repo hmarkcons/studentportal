@@ -90,3 +90,25 @@ test("each login goes with the page it signs in to, as Sign in here", () => {
   assert.ok(!/Visa appointment portal\*\n[^*]*Sign in here/.test(text), "no line for a login with no page");
   assert.ok(!text.includes("ignored.example"), "this portal's own page is its sign-in page, never a stored one");
 });
+
+test("a student sees every login but their Gmail, which only once it is shown (0368)", async () => {
+  const { GMAIL, studentSeesCredential } = await import("../src/lib/studentCredentials.ts");
+  assert.equal(GMAIL, "gmail");
+  assert.equal(studentSeesCredential("gmail", false), false);
+  assert.equal(studentSeesCredential("gmail", null), false, "a Gmail with no switch set is hidden");
+  assert.equal(studentSeesCredential("gmail", undefined), false);
+  assert.equal(studentSeesCredential("gmail", true), true);
+  for (const other of ["university_portal", "visa_appointment_portal", "scholarship_portal:EDiSU", "cisia"]) {
+    assert.equal(studentSeesCredential(other, false), true, `${other} is shown whatever the switch`);
+  }
+});
+
+test("the database hides the same login the app does (0368)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { GMAIL } = await import("../src/lib/studentCredentials.ts");
+  const sql = readFileSync(new URL("../supabase/migrations/0368_gmail_hidden_from_student.sql", import.meta.url), "utf8");
+  assert.ok(sql.includes(`select p_credential_type <> '${GMAIL}' or coalesce(p_shown, false);`), "student_sees_credential names the same login");
+  assert.equal((sql.match(/public\.student_sees_credential\(c\.credential_type, c\.shown_to_student\)/g) ?? []).length, 2, "my_logins applies it to both halves");
+  assert.match(sql, /if not v_staff and not student_sees_credential\(p_credential_type, v_shown\) then\s+return null;/, "read_credential answers the student as if none were saved");
+  assert.match(sql, /if not public\.is_super_admin\(\) then/, "only a Super Admin sets it");
+});

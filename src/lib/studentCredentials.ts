@@ -9,7 +9,8 @@
 //   Portal credentials             the logins the office keeps for them on
 //                                  other sites (Gmail, the university and visa
 //                                  portals, the scholarship portals): only the
-//                                  ones ticked, none to begin with.
+//                                  ones ticked, none to begin with, and Gmail
+//                                  only once it is shown to them (0368).
 //
 // The email and the copied message are built here from one list, so they
 // never say different things.
@@ -51,6 +52,19 @@ const ORDER = [PORTAL_LOGIN, "gmail", "university_portal", "visa_appointment_por
  * Portal credentials changed the copy and not the password.
  */
 export const SECTION_PRESETS = ["gmail", "university_portal", "visa_appointment_portal"] as const;
+
+/**
+ * The one login a student does not see until a Super Admin shows it (0368):
+ * the office runs the student's Gmail. Hidden, it is on none of their pages
+ * and cannot be sent to them. student_sees_credential() is the same rule in
+ * the database.
+ */
+export const GMAIL = "gmail";
+
+/** Whether the student sees a login, given its "Show to the student" switch. */
+export function studentSeesCredential(credentialType: string, shown: boolean | null | undefined): boolean {
+  return credentialType !== GMAIL || shown === true;
+}
 
 /** Whether a stored login belongs in Portal credentials: every one but this portal's own. */
 export function inCredentialsSection(credentialType: string): boolean {

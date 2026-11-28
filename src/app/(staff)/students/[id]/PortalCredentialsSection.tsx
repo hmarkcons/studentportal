@@ -5,10 +5,11 @@ import { CredentialField } from "@/components/CredentialField";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { SendCredentialsBar } from "./SendCredentialsBar";
-import { SECTION_PRESETS, credentialLabel, inCredentialsSection } from "@/lib/studentCredentials";
+import { GMAIL, SECTION_PRESETS, credentialLabel, inCredentialsSection } from "@/lib/studentCredentials";
 import { suggestedPortalLink } from "@/lib/portalLink";
 import type { GmailRecoveryStatus } from "@/lib/gmailRecovery";
 import { GmailRecoveryBlock } from "./GmailRecoveryBlock";
+import { GmailVisibility } from "./GmailVisibility";
 
 // visa_appointment_portal is shown to the student on their own Visa tab, so
 // its name has to be the one that page looks for.
@@ -28,6 +29,8 @@ export function PortalCredentialsSection({
   links = {},
   email,
   gmailRecovery = null,
+  gmailShown = null,
+  canShowGmail = false,
 }: {
   studentId: string;
   existingTypes: string[];
@@ -37,6 +40,10 @@ export function PortalCredentialsSection({
   email: string | null;
   /** What of the Gmail account's recovery details is on file, and whether this viewer may open them (0332). */
   gmailRecovery?: GmailRecoveryStatus | null;
+  /** Whether the student sees their Gmail login (0368); null while none is saved. */
+  gmailShown?: boolean | null;
+  /** A Super Admin: the only one who may show or hide it. */
+  canShowGmail?: boolean;
 }) {
   const [extra, setExtra] = useState<{ label: string; credentialType: string }[]>([]);
   const [newLabel, setNewLabel] = useState("");
@@ -67,8 +74,9 @@ export function PortalCredentialsSection({
             link={links[credentialType] ?? null}
             suggestedLink={suggestedPortalLink(credentialType)}
           />
+          {credentialType === GMAIL && <GmailVisibility studentId={studentId} shown={gmailShown} canChange={canShowGmail} />}
           {/* Not a login, so never in what Send to student emails. */}
-          {credentialType === "gmail" && <GmailRecoveryBlock studentId={studentId} initial={gmailRecovery} />}
+          {credentialType === GMAIL && <GmailRecoveryBlock studentId={studentId} initial={gmailRecovery} />}
         </Fragment>
       ))}
 

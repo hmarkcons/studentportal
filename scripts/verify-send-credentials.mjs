@@ -91,6 +91,9 @@ try {
   await store("student", studentId, "visa_appointment_portal", "", "");
   await store("student", studentId, "scholarship_portal:zztmp EDiSU", "zz-edisu", "zztmp-Sch-5Tn");
   await store("application", appId, "university_portal", "ZZAPP", "zztmp-App-9Ws");
+  // Gmail can be sent only once it is shown to the student, which a Super
+  // Admin does (0368; check:gmailvisibility proves the switch).
+  await admin.from("encrypted_credentials").update({ shown_to_student: true }).eq("owner_id", studentId).eq("credential_type", "gmail");
   const PASSWORDS = ["zztmp-Hmark-7Qx", "zztmp-Gmail-4Rk", "zztmp-Uni-2Pd", "zztmp-Sch-5Tn", "zztmp-App-9Ws"];
 
   const notes = async () =>

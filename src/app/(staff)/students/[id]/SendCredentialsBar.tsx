@@ -82,9 +82,8 @@ export function SendCredentialsBar({ studentId, email, scope }: { studentId: str
       return setPlan(read);
     }
     setMode(next);
-    // The list once per visit to the section: what is saved changes only when
-    // somebody saves, and then the page reloads it.
-    if (choices) return;
+    // Read afresh at each opening, the last list shown meanwhile: the Gmail
+    // login can be shown or hidden (0368) without the page reloading.
     setBusy("open");
     const result = await sectionLogins(studentId);
     setBusy(null);
@@ -93,6 +92,9 @@ export function SendCredentialsBar({ studentId, email, scope }: { studentId: str
       return setError(result.error);
     }
     setChoices(result.logins);
+    // A tick on what can no longer be sent is dropped.
+    const sendable = new Set(result.logins.filter((c) => c.saved && !c.hidden).map((c) => c.credentialType));
+    setTicked((current) => new Set([...current].filter((t) => sendable.has(t))));
   }
 
   async function sendEmail() {
@@ -156,7 +158,8 @@ export function SendCredentialsBar({ studentId, email, scope }: { studentId: str
   }
 
   const what = scope === "portal" ? "their HMARK portal login" : "the logins ticked";
-  const savedChoices = choices?.filter((c) => c.saved) ?? [];
+  // What can be ticked: saved, and not hidden from the student (0368).
+  const savedChoices = choices?.filter((c) => c.saved && !c.hidden) ?? [];
 
   return (
     <div className="rounded-md border border-border bg-bg p-3" data-send-credentials={scope}>
@@ -225,24 +228,36 @@ export function SendCredentialsBar({ studentId, email, scope }: { studentId: str
         <div className="mt-3 rounded-md border border-border bg-card p-3" data-credentials-chooser={mode}>
           <p className="text-sm text-ink">{mode === "email" ? "Choose what to email" : "Choose what to copy"}</p>
           <ul className="mt-2 flex flex-col gap-1.5" data-credentials-choices>
-            {choices.map((c) => (
-              <li key={c.credentialType}>
-                <label className={`flex items-center gap-2 text-sm ${c.saved ? "text-ink" : "text-muted"}`}>
-                  <input
-                    type="checkbox"
-                    checked={ticked.has(c.credentialType)}
-                    onChange={() => toggle(c.credentialType)}
-                    disabled={!c.saved}
-                    data-credential-choice={c.credentialType}
-                    className="h-4 w-4"
-                  />
-                  {c.label}
-                  {!c.saved && <span className="text-xs">— nothing saved</span>}
-                </label>
-              </li>
-            ))}
+            {choices.map((c) => {
+              const sendable = c.saved && !c.hidden;
+              return (
+                <li key={c.credentialType}>
+                  <label className={`flex items-center gap-2 text-sm ${sendable ? "text-ink" : "text-muted"}`}>
+                    <input
+                      type="checkbox"
+                      checked={sendable && ticked.has(c.credentialType)}
+                      onChange={() => toggle(c.credentialType)}
+                      disabled={!sendable}
+                      data-credential-choice={c.credentialType}
+                      data-credential-hidden={c.hidden || undefined}
+                      className="h-4 w-4"
+                    />
+                    {c.label}
+                    {!c.saved ? (
+                      <span className="text-xs">— nothing saved</span>
+                    ) : (
+                      c.hidden && <span className="text-xs">— hidden from the student until a Super Admin shows it</span>
+                    )}
+                  </label>
+                </li>
+              );
+            })}
           </ul>
-          {savedChoices.length === 0 && <p className="mt-2 text-xs text-muted">Nothing is saved here yet — save a login below first.</p>}
+          {savedChoices.length === 0 && (
+            <p className="mt-2 text-xs text-muted">
+              {choices.some((c) => c.saved) ? "Nothing saved here can be sent to the student yet." : "Nothing is saved here yet — save a login below first."}
+            </p>
+          )}
           {mode === "email" && <p className="mt-2 text-xs text-muted">The passwords are in the email, so check the address is the student&rsquo;s own.</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {mode === "email" ? (

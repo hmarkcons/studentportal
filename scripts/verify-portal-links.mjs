@@ -151,7 +151,9 @@ try {
   ok("...a bare address given https://", (await openLink(agencyAfter)) === `https://portal.zztmp-agency-${RUN}.example/login`);
   await shot(page, "portal-credentials");
 
-  // The message to WhatsApp: Sign in here.
+  // The message to WhatsApp: Sign in here. Gmail can be sent only once it is
+  // shown to the student, which a Super Admin does (0368).
+  await admin.from("encrypted_credentials").update({ shown_to_student: true }).eq("owner_id", studentId).eq("credential_type", "gmail");
   const bar = page.locator('[data-send-credentials="section"]');
   await press(page, bar.getByRole("button", { name: /Copy as message/ }));
   await page.locator('[data-credential-choice="gmail"]').waitFor({ timeout: 30000 });

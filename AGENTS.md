@@ -113,6 +113,14 @@ note — goes in a table of its own with a staff-only policy: the lead's remark
 was first mirrored onto `leads` (0306) and moved to `lead_remark_current`
 (0307) for exactly this.
 
+**A student's Gmail login is hidden from them until a Super Admin shows it**
+(0368). `my_logins()` and `read_credential()` leave it out for the student
+until "Show to the student" is ticked under it (`encrypted_credentials.shown_to_student`,
+read only for `gmail`); staff read it as before. So anything that reads a
+student's logins as staff or with the admin client and hands them to the
+student — an email, a message, an export — must leave a hidden Gmail out, as
+Send to student does (`studentSeesCredential`).
+
 **An uploaded CSV is not necessarily UTF-8.** Excel on Windows saves CSV in
 Windows-1252, and `file.text()` turns each accented letter into "�" without an
 error: one import added three duplicate scholarship bodies named "Universit�

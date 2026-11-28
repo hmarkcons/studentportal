@@ -24,3 +24,13 @@ export async function loadLoginLinks(
   );
   return Object.fromEntries(pairs.filter((p): p is readonly [string, string] => p !== null));
 }
+
+/**
+ * Whether the student's Gmail login is shown to them (0368): null when none is
+ * saved, or when the viewer may not see the student.
+ */
+export async function loadGmailShown(supabase: SupabaseClient, studentId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.rpc("gmail_shown_to_student", { p_student: studentId });
+  if (error || data === null || data === undefined) return null;
+  return data === true;
+}

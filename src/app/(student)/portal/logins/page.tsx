@@ -76,7 +76,7 @@ export default async function PortalLoginsPage() {
               </Link>
             }
           >
-            When HMARK opens an account for you — your Gmail, a university portal, the visa appointment portal — its login appears here.
+            When HMARK opens an account for you — a university portal, the visa appointment portal — its login appears here.
           </PortalEmpty>
         </Card>
       ) : (

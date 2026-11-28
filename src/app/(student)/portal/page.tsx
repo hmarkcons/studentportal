@@ -509,7 +509,8 @@ export default async function PortalDashboardPage() {
           The first two of the accounts the office keeps for them — Gmail,
           then the university portal, in Portal credentials' order — and the
           rest named, each linking to itself on the Logins page, where all of
-          them are. Read-only, with no Reveal: they are the student's own.
+          them are. Gmail only once a Super Admin has shown it to them (0368).
+          Read-only, with no Reveal: they are the student's own.
           Only the username, the password and the page; nothing else kept
           with a login (the Gmail recovery details) ever reaches this page. */}
       {loginPreview.shown.length > 0 && (

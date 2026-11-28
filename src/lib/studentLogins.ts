@@ -4,8 +4,9 @@
 //
 // my_logins() returns every one kept for the signed-in student, their own and
 // each kept against one of their applications, decrypted in one call. This
-// portal's own login is not among them, and the Gmail recovery details (0332)
-// are another table that never reaches a student.
+// portal's own login is not among them, nor their Gmail until a Super Admin
+// shows it to them (0368), and the Gmail recovery details (0332) are another
+// table that never reaches a student.
 //
 // Pure apart from the loader, which takes the client it is given, so the unit
 // tests import it directly (scripts/student-logins-test.mjs).

@@ -43,7 +43,7 @@ import { documentUrls, avatarUrlMap } from "@/lib/storageUrls";
 import { PortalCredentialsSection } from "./PortalCredentialsSection";
 import { DashboardTaskList, type DashboardTaskRow } from "./DashboardTaskList";
 import { listCredentialTypesAction } from "@/lib/actions/countryTracker";
-import { loadLoginLinks } from "@/lib/credentialLinks";
+import { loadGmailShown, loadLoginLinks } from "@/lib/credentialLinks";
 import { loadGmailRecoveryStatus } from "@/lib/gmailRecovery";
 import { RegistrationEditForm } from "./RegistrationEditForm";
 import { RestartProcessPanel } from "./RestartProcessPanel";
@@ -150,6 +150,7 @@ export default async function StudentDashboardPage(props: PageProps<"/students/[
     templates,
     feeProducts,
     gmailRecovery,
+    gmailShown,
   ] = await Promise.all([
     getEffectivePermissions(),
     ensureStudentDocumentRequirements(id),
@@ -202,6 +203,8 @@ export default async function StudentDashboardPage(props: PageProps<"/students/[
     getCachedFeeProducts(),
     // Whether the Gmail recovery details are on file, and whether this viewer may open them.
     loadGmailRecoveryStatus(supabase, id),
+    // Whether the student sees their Gmail login (0368); null when none is saved.
+    loadGmailShown(supabase, id),
   ]);
   const isSuperAdmin = perms["agreements.edit_delete"] === true;
   const canModifyAgreement = perms["agreements.process"] === true;
@@ -1413,7 +1416,15 @@ export default async function StudentDashboardPage(props: PageProps<"/students/[
           </Badge>
         }
       >
-        <PortalCredentialsSection studentId={id} existingTypes={existingCredentialTypes} links={credentialLinks} email={student?.email ?? null} gmailRecovery={gmailRecovery} />
+        <PortalCredentialsSection
+          studentId={id}
+          existingTypes={existingCredentialTypes}
+          links={credentialLinks}
+          email={student?.email ?? null}
+          gmailRecovery={gmailRecovery}
+          gmailShown={gmailShown}
+          canShowGmail={isSuperAdminRole}
+        />
       </CollapsibleCard>
 
       <Card className="mt-6">

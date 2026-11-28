@@ -12,6 +12,7 @@ import type { PortalEmailKind } from "@/lib/portalWelcomeEmail";
 import { portalMail } from "@/lib/portalEmailLoad";
 import { studentLoginsEmail } from "@/lib/studentEmailTemplates";
 import {
+  GMAIL,
   PORTAL_LOGIN,
   SECTION_PRESETS,
   credentialLabel,
@@ -21,6 +22,7 @@ import {
   inCredentialsSection,
   loginLabels,
   orderLogins,
+  studentSeesCredential,
   type CredentialsMessageInput,
   type StudentLogin,
 } from "@/lib/studentCredentials";
@@ -43,14 +45,19 @@ export type CredentialScope = "portal" | "section";
  * read_credential and list_credential_types let through only staff who can
  * see the student (staff_can_view_student) — exactly who may already press
  * Reveal — so anyone else reads nothing, and has nothing to send.
+ *
+ * `hidden` is what the student may not be sent: their Gmail login, until a
+ * Super Admin shows it to them (0368).
  */
 async function load(supabase: Session["supabase"], studentId: string) {
-  const [{ data: student }, { data: stored, error }] = await Promise.all([
+  const [{ data: student }, { data: stored, error }, { data: gmailShown }] = await Promise.all([
     supabase.from("leads").select("id, full_name, email, contact_number, student_code").eq("id", studentId).maybeSingle(),
     supabase.rpc("list_credential_types", { p_owner_type: "student", p_owner_id: studentId }),
+    supabase.rpc("gmail_shown_to_student", { p_student: studentId }),
   ]);
   if (!student || error) return null;
-  return { student, stored: (stored as string[] | null) ?? [] };
+  const hidden = new Set(studentSeesCredential(GMAIL, gmailShown === true) ? [] : [GMAIL]);
+  return { student, stored: (stored as string[] | null) ?? [], hidden };
 }
 
 async function readLogins(supabase: Session["supabase"], studentId: string, types: readonly string[]): Promise<StudentLogin[]> {
@@ -101,6 +108,9 @@ async function resolve(scope: CredentialScope, studentId: string, types: readonl
     wanted = [PORTAL_LOGIN];
   } else {
     wanted = [...new Set(types ?? [])].filter((t) => inCredentialsSection(t) && read.stored.includes(t));
+    if (wanted.some((t) => read.hidden.has(t))) {
+      return { error: "Their Gmail login is hidden from the student. A Super Admin must show it to them before it can be sent." } as const;
+    }
     if (wanted.length === 0) return { error: "Tick at least one login to send." } as const;
   }
 
@@ -115,11 +125,12 @@ async function resolve(scope: CredentialScope, studentId: string, types: readonl
   return { supabase, staff, student: read.student, input, labels: loginLabels(logins) } as const;
 }
 
-export type SectionLogin = { credentialType: string; label: string; saved: boolean };
+export type SectionLogin = { credentialType: string; label: string; saved: boolean; hidden: boolean };
 
 /**
  * What Portal credentials can send: the logins it always offers and every
- * other one saved there, each saying whether anything is saved — never what.
+ * other one saved there, each saying whether anything is saved — never what —
+ * and whether it is hidden from the student, and so cannot be sent.
  */
 export async function sectionLogins(studentId: string): Promise<{ logins: SectionLogin[]; email: string | null } | { error: string }> {
   const { supabase, staff } = await getStaffSession();
@@ -130,7 +141,7 @@ export async function sectionLogins(studentId: string): Promise<{ logins: Sectio
   const saved = new Set((await readLogins(supabase, studentId, types.filter((t) => read.stored.includes(t)))).map((l) => l.credentialType));
   const order = loginLabels(types.map((t) => ({ credentialType: t, username: "x", password: "" })));
   const logins = types
-    .map((t) => ({ credentialType: t, label: credentialLabel(t), saved: saved.has(t) }))
+    .map((t) => ({ credentialType: t, label: credentialLabel(t), saved: saved.has(t), hidden: read.hidden.has(t) }))
     .sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
   return { logins, email: (read.student.email as string | null) ?? null };
 }

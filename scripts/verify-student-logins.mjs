@@ -215,6 +215,9 @@ try {
   await press(page, panel.getByRole("button", { name: "Hide" }));
   ok("...and Hide puts it away", await poll(async () => ((await panel.count()) === 0 ? true : null), 10));
   await page.close();
+  // The student sees their Gmail only once a Super Admin shows it (0368;
+  // check:gmailvisibility proves the switch). Shown here, as one would.
+  await admin.from("encrypted_credentials").update({ shown_to_student: true }).eq("owner_id", studentId).eq("credential_type", "gmail");
 
   // ------------------------------------------------------------ the student
   const sp = await browser.newPage({ viewport: { width: 1400, height: 1100 } });
