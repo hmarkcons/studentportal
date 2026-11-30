@@ -121,6 +121,15 @@ student's logins as staff or with the admin client and hands them to the
 student — an email, a message, an export — must leave a hidden Gmail out, as
 Send to student does (`studentSeesCredential`).
 
+**Applications have a second way in: the Excel import** (Applications page and
+a student's Applications tab, `src/lib/applicationImportPlan.ts`). It adds and
+changes applications under the same rules as "+ Add application" and the
+table's cells — current intake, a programme its university's, a round its
+programme's, the country's stages, Pre-Enrolled only by finalizing — but it
+holds its own copy of them, planned in one pure function so the preview is the
+apply. A new rule on adding or changing an application belongs there as well,
+or the import becomes the way around it.
+
 **An uploaded CSV is not necessarily UTF-8.** Excel on Windows saves CSV in
 Windows-1252, and `file.text()` turns each accented letter into "�" without an
 error: one import added three duplicate scholarship bodies named "Universit�

@@ -16,6 +16,8 @@ import { ApplicationsTable } from "@/app/(staff)/applications/ApplicationsTable"
 import { ArrangeLeadColumns } from "@/app/(staff)/leads/ArrangeLeadColumns";
 import { ReportFilterPanel } from "@/components/reports/ReportFilterPanel";
 import { appCategoryOptions } from "@/lib/reports/applicationsStatusReport";
+import { importStudentApplications } from "@/lib/actions/applicationImport";
+import { ImportApplications } from "@/app/(staff)/applications/ImportApplications";
 
 function one<T>(v: T | T[] | null) {
   return Array.isArray(v) ? v[0] ?? null : v;
@@ -223,6 +225,17 @@ export default async function StudentApplicationsTab(props: {
           </Link>
         )}
       </div>
+
+      {/* Into the intake being worked, as "+ Add application" adds: a closed
+          intake takes no new applications. */}
+      {!isPreviousIntake && canAddApplication && (
+        <ImportApplications
+          action={importStudentApplications.bind(null, id)}
+          templateHref={`/api/samples/applications?student=${id}`}
+          scope="student"
+          canAddCatalogue={isSuperAdmin}
+        />
+      )}
 
       {/* Suggestions sit above the list and only for the intake being worked:
           a closed intake is a record, and recommending new applications into

@@ -11,6 +11,9 @@ import { Card } from "@/components/ui/Card";
 import { ReportFilterPanel } from "@/components/reports/ReportFilterPanel";
 import { appCategoryOptions, studentOption } from "@/lib/reports/applicationsStatusReport";
 import { loadRegisteredStudents } from "@/lib/reports/applicationsStatusLoad";
+import { studentSectionAccess } from "@/lib/auth/studentSectionAccess";
+import { importApplications } from "@/lib/actions/applicationImport";
+import { ImportApplications } from "./ImportApplications";
 
 /**
  * Every application the viewer can see, as one table (ApplicationsTable):
@@ -20,10 +23,11 @@ import { loadRegisteredStudents } from "@/lib/reports/applicationsStatusLoad";
 export default async function ApplicationsPage() {
   const { supabase, staff } = await getStaffSession();
 
-  const [{ rows, programsByUniversity }, { data: students }, { data: savedOrder }] = await Promise.all([
+  const [{ rows, programsByUniversity }, { data: students }, { data: savedOrder }, access] = await Promise.all([
     loadApplicationRows(supabase),
     supabase.from("students").select("id, full_name").order("full_name"),
     supabase.from("list_column_orders").select("column_keys").eq("list_key", "applications").maybeSingle(),
+    studentSectionAccess(),
   ]);
 
   const isSuperAdmin = hasRole(staff, "super_admin");
@@ -50,6 +54,10 @@ export default async function ApplicationsPage() {
           <NewApplicationForStudent students={students ?? []} />
         </div>
       </div>
+      {/* Whoever may add applications (Role Permissions) — the import adds them, many students at once. */}
+      {access.applications.add && (
+        <ImportApplications action={importApplications} templateHref="/api/samples/applications" scope="all" canAddCatalogue={isSuperAdmin} />
+      )}
       {canReport && (
         <Card className="mb-4">
           <ReportFilterPanel
