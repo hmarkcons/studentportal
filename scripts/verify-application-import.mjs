@@ -160,7 +160,8 @@ try {
   ok("the Programmes sheet lists the fixture programme with its country, level and round", listed?.country === "Italy (Public)" && listed?.level === "masters" && listed?.rounds === ROUND, JSON.stringify(listed));
   const files = unzipSync(new Uint8Array(bytes));
   const workbookXml = strFromU8(files["xl/workbook.xml"]);
-  ok("the Lists sheet is hidden", /<sheet[^>]*name="Lists"[^>]*state="hidden"/.test(workbookXml) || /<sheet[^>]*state="hidden"[^>]*name="Lists"/.test(workbookXml));
+  // veryHidden, as addDropdownsAndHideSheets writes it: not even Unhide in Excel's menu shows it.
+  ok("the Lists sheet is hidden", /<sheet\b(?=[^>]*name="Lists")(?=[^>]*state="(?:very)?[hH]idden")[^>]*>/.test(workbookXml), workbookXml.match(/<sheet\b[^>]*name="Lists"[^>]*>/)?.[0]);
   const sheet1 = strFromU8(files["xl/worksheets/sheet1.xml"]);
   ok("the Applications sheet carries its dropdowns", (sheet1.match(/<dataValidation /g) ?? []).length === 6, String((sheet1.match(/<dataValidation /g) ?? []).length));
 
@@ -220,8 +221,11 @@ try {
   const { count: nobody } = await admin.from("applications").select("id", { count: "exact", head: true }).eq("student_id", A.id);
   ok("the row with the unreadable deadline added nothing for A", nobody === 1, String(nobody));
 
+  // The table draws only the rows in view (virtualRowHeight), so the new one is found the way
+  // staff would find it — by its search — on the page as the apply left it, without a reload.
+  await page.getByPlaceholder("Search student, university, programme…").first().fill(NEW_UNI);
   ok(
-    "the page shows the new application once applied",
+    "the page shows the new application once applied, without a reload",
     Boolean(await poll(async () => (await page.locator("[data-applications-table]").first().innerText()).includes(NEW_UNI), 30))
   );
 
@@ -267,10 +271,11 @@ try {
 
   // ------------------------------------------------------------ a counsellor
   console.log("\n--- a counsellor ---");
+  // A counsellor opens the Applications page (page.applications) but may not add applications.
   const counPage = await signIn(browser, coun.email);
-  await counPage.goto(`${BASE}/students/${A.id}/applications`, { waitUntil: "domcontentloaded" });
+  await counPage.goto(`${BASE}/applications`, { waitUntil: "domcontentloaded" });
   await counPage.locator("[data-applications-table]").first().waitFor({ timeout: 60000 });
-  ok("a counsellor sees their student's applications, and no import", (await panelOf(counPage).count()) === 0);
+  ok("a counsellor sees the Applications page, and no import on it", (await panelOf(counPage).count()) === 0);
   const counSample = await counPage.request.get(`${BASE}/api/samples/applications?student=${A.id}`);
   ok("and the sample is refused them, even for their own student", counSample.status() === 403, String(counSample.status()));
 } catch (error) {
