@@ -238,7 +238,20 @@ try {
 
   // ------------------------------------------------------------ hidden again, removed
   ok("Processing unticks it", Boolean(await tick(studentUrl, "visa_appointment_portal", visaA.id, false)));
-  ok("...hidden from the student again", !(await studentRows()).some((r) => r.id === visaA.id) && !(await student.storage.from(BUCKET).download(visaA.file_path)).data);
+  // Not the same session's download: storage may answer a file that session
+  // already downloaded from its cache for a while, which takes nothing back
+  // they had not got already. Nobody else is ever served it (a second student,
+  // no one signed in — probed 2026-12-03); what hiding must stop is the row,
+  // a new link, and a session that never had it.
+  const { error: relink } = await student.storage.from(BUCKET).createSignedUrl(visaA.file_path, 60);
+  const { data: dlFresh } = await (await apiAs(url, anonKey, STUDENT_EMAIL)).storage.from(BUCKET).download(visaA.file_path);
+  ok(
+    "...hidden from the student again: no row, no new link, and a fresh sign-in cannot download it",
+    !(await studentRows()).some((r) => r.id === visaA.id) && Boolean(relink) && !dlFresh,
+    JSON.stringify({ relink: relink?.message ?? null, freshDownload: Boolean(dlFresh) })
+  );
+  await studentLogins();
+  ok("...and their Logins page no longer shows it", (await sp.locator(`[data-login-details-file="${visaA.id}"]`).count()) === 0);
 
   await page.goto(studentUrl, { waitUntil: "domcontentloaded" });
   const item = box("visa_appointment_portal").locator(`[data-login-file="${visaB.id}"]`);
