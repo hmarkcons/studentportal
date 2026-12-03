@@ -31,6 +31,7 @@ test("each login reads as its username, password and page, under the name Portal
     link: "https://accounts.google.com",
     kind: "email",
     updatedAt: null,
+    files: [],
   });
   const [dated] = loginsFromRows([row("gmail", login("u", "p"), { updated_at: "2026-10-12T09:00:00Z" })]);
   assert.equal(dated.updatedAt, "2026-10-12T09:00:00Z");

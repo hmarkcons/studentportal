@@ -108,6 +108,7 @@ export default async function PortalLoginsPage() {
                     password={l.password}
                     link={l.link}
                     updatedAt={l.updatedAt}
+                    files={l.files}
                   />
                 ))}
               </div>

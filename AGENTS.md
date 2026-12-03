@@ -241,6 +241,8 @@ any of its files; add, review and remove files through
 remembered in `student_document_removals` — anything that rebuilds the
 checklist must skip those, or the deleted requirement comes straight back.
 
+**A login's files are hidden from its student by RLS alone** (0369). Staff attach files to any student login they may save — `login_files`, keyed by the login's owner_type / owner_id / credential_type, in the private `login-files` bucket under `<student>/` — and the student reads a row, and opens its file, only once "Show to the student" is ticked on that file and while they see the login itself (`login_file_shown()`: a hidden Gmail hides its files). So anything that reads them with the admin client for the student must apply the same rule. `CredentialField` and `LoginDetails` take `files` as a required prop, so a new place that offers or shows a login cannot leave its files off; and a login with files but nothing saved still needs its box (`loginTypesWithFiles`), or its files cannot be reached.
+
 **An application's fee receipts are hidden from its student by RLS alone**
 (0365). They are a `student_documents` requirement like any other, category
 `application_fee`, files under `<student>/fee-receipts/<application>/`, and the

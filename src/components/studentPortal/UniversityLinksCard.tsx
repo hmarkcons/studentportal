@@ -97,6 +97,7 @@ export function UniversityLinksCard({
                   link={l.link}
                   kind={l.kind}
                   updatedAt={l.updatedAt}
+                  files={l.files}
                 />
               ))}
             </div>

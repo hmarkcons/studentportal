@@ -288,6 +288,7 @@ export default async function PortalVisaPage() {
             link={appointmentLogin.link}
             kind={appointmentLogin.kind}
             updatedAt={appointmentLogin.updatedAt}
+            files={appointmentLogin.files}
           />
           {/* The one thing this page cannot do for them. A portal that locks
               an account after three wrong attempts is not the place to guess. */}

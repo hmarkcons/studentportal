@@ -8,6 +8,8 @@ import { CredentialField } from "@/components/CredentialField";
 import { CountryTrackerForm } from "@/components/CountryTrackerForm";
 import { listTrackerDefinitions, listCredentialTypesAction } from "@/lib/actions/countryTracker";
 import { loadLoginLinks } from "@/lib/credentialLinks";
+import { loadLoginFiles } from "@/lib/loginFilesLoad";
+import { filesForLogin, loginTypesWithFiles } from "@/lib/loginFiles";
 import { suggestedPortalLink } from "@/lib/portalLink";
 import { readVisaDecision, visaMessage } from "@/lib/visaOutcome";
 import { visaCountries, type VisaApplication } from "@/lib/visaCountries";
@@ -121,7 +123,9 @@ export default async function StudentVisaTab(props: PageProps<"/students/[id]/vi
 
   // The appointment login, found the same way the student's page finds it: the
   // preset first, then anything typed by hand before the preset existed.
-  const credentialTypes = await listCredentialTypesAction("student", id);
+  const [savedTypes, loginFiles] = await Promise.all([listCredentialTypesAction("student", id), loadLoginFiles(client, { studentId: id })]);
+  // A login with only files kept with it, nothing saved yet, is found the same way.
+  const credentialTypes = [...new Set([...savedTypes, ...loginTypesWithFiles(loginFiles, "student", id)])];
   const appointmentLogin =
     credentialTypes.find((t) => t === "visa_appointment_portal") ??
     credentialTypes.find((t) => t !== "portal_login" && /vfs|appointment|visa/i.test(t)) ??
@@ -274,6 +278,7 @@ export default async function StudentVisaTab(props: PageProps<"/students/[id]/vi
           revalidateTo={revalidateTo}
           link={appointmentLogin ? (appointmentLinks[appointmentLogin] ?? null) : null}
           suggestedLink={suggestedPortalLink("visa_appointment_portal", appointmentPage)}
+          files={filesForLogin(loginFiles, "student", id, appointmentLogin ?? "visa_appointment_portal")}
         />
       </Card>
     </div>

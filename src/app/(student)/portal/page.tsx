@@ -550,6 +550,7 @@ export default async function PortalDashboardPage() {
                 password={l.password}
                 link={l.link}
                 updatedAt={l.updatedAt}
+                files={l.files}
               />
             ))}
           </div>

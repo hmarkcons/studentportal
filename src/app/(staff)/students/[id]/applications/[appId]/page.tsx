@@ -17,6 +17,8 @@ import { AddBackupPrograms } from "./AddBackupPrograms";
 import { LinksContactForm } from "./LinksContactForm";
 import { listTrackerDefinitions } from "@/lib/actions/countryTracker";
 import { loadLoginLinks } from "@/lib/credentialLinks";
+import { loadLoginFiles } from "@/lib/loginFilesLoad";
+import { filesForLogin } from "@/lib/loginFiles";
 import { suggestedPortalLink } from "@/lib/portalLink";
 import { DocumentChecklist, type DocRow } from "@/components/DocumentChecklist";
 import { ensureStudentDocumentRequirements } from "@/lib/actions/documents";
@@ -102,7 +104,7 @@ export default async function ApplicationDetailPage(props: PageProps<"/students/
   // Every programme at this university, and which of them this student already
   // has an application for — the two things the Details form and the backup
   // picker each need.
-  const [{ data: universityPrograms }, { data: siblingApps }, trackerDefs, universityPortalLinks] = await Promise.all([
+  const [{ data: universityPrograms }, { data: siblingApps }, trackerDefs, universityPortalLinks, loginFiles] = await Promise.all([
     university?.id
       ? supabase
           .from("programs")
@@ -127,6 +129,8 @@ export default async function ApplicationDetailPage(props: PageProps<"/students/
     countryCode ? listTrackerDefinitions([countryCode]).then((defs) => defs[countryCode]) : Promise.resolve(undefined),
     // The login page saved with this application's university portal login.
     loadLoginLinks(supabase, "application", appId, ["university_portal"]),
+    // The files kept with it (0369).
+    loadLoginFiles(supabase, { applicationId: appId }),
   ]);
   const hasTracker = Boolean(trackerDefs?.length);
 
@@ -419,6 +423,7 @@ export default async function ApplicationDetailPage(props: PageProps<"/students/
             revalidateTo={revalidateTo}
             link={universityPortalLinks.university_portal ?? null}
             suggestedLink={suggestedPortalLink("university_portal", program?.application_portal_link ?? null)}
+            files={filesForLogin(loginFiles, "application", appId, "university_portal")}
           />
         </div>
       </Card>

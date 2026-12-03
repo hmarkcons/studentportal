@@ -44,6 +44,7 @@ import { PortalCredentialsSection } from "./PortalCredentialsSection";
 import { DashboardTaskList, type DashboardTaskRow } from "./DashboardTaskList";
 import { listCredentialTypesAction } from "@/lib/actions/countryTracker";
 import { loadGmailShown, loadLoginLinks } from "@/lib/credentialLinks";
+import { loadLoginFiles } from "@/lib/loginFilesLoad";
 import { loadGmailRecoveryStatus } from "@/lib/gmailRecovery";
 import { RegistrationEditForm } from "./RegistrationEditForm";
 import { RestartProcessPanel } from "./RestartProcessPanel";
@@ -211,11 +212,13 @@ export default async function StudentDashboardPage(props: PageProps<"/students/[
   const canManageInvoice = perms["finance.invoices.manage"] === true;
   // The rupee rate last given, offered on the next invoice and payment (0318).
   // The login page of each saved login, read beside the rate rather than after it.
-  const [latestPkrRate, credentialLinks, agreementRate] = await Promise.all([
+  const [latestPkrRate, credentialLinks, agreementRate, loginFiles] = await Promise.all([
     canManageInvoice ? loadLatestPkrRate(supabase) : Promise.resolve(null),
     loadLoginLinks(supabase, "student", id, existingCredentialTypes.filter(inCredentialsSection)),
     // The standard rupee rate an agreement in the other currency is converted at (0351).
     canModifyAgreement ? readAgreementRate(supabase) : Promise.resolve(undefined),
+    // The files kept with each login (0369).
+    loadLoginFiles(supabase, { studentId: id }),
   ]);
   // Each country's standard fees and their currency: what an agreement for it converts from (0351).
   const countryFees: Record<string, CountryFees> = Object.fromEntries(
@@ -1424,6 +1427,7 @@ export default async function StudentDashboardPage(props: PageProps<"/students/[
           gmailRecovery={gmailRecovery}
           gmailShown={gmailShown}
           canShowGmail={isSuperAdminRole}
+          files={loginFiles}
         />
       </CollapsibleCard>
 

@@ -460,6 +460,7 @@ export default async function PortalScholarshipPage() {
                 link={portal.link}
                 kind={portal.kind}
                 updatedAt={portal.updatedAt}
+                files={portal.files}
               />
             ))}
           </div>

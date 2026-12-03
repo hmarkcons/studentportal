@@ -1386,6 +1386,11 @@ export async function deleteStudent(studentId: string) {
   // owns is stored under their id as a prefix, so clearing the prefix catches
   // all of it without having to remember each feature's path column.
   await removeStoragePrefix(supabase, studentId);
+  // The files kept with their logins (0369), in a bucket of their own under the
+  // same prefix. With the service role: that bucket's policies admit staff by
+  // the student, who is gone by now, so the caller's own session would list
+  // nothing there and leave every file behind. The delete above was theirs to make.
+  await removeStoragePrefix(createAdminClient(), studentId, { bucket: "login-files" });
   await removeReceiptFiles(receiptFiles);
 
   revalidatePath("/students");

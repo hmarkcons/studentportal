@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { CredentialField } from "@/components/CredentialField";
 import { portalLabelError, scholarshipPortalType, type ScholarshipPortal } from "@/lib/scholarshipPortal";
+import { filesForLogin, type LoginFile } from "@/lib/loginFiles";
 
 /**
  * The student's logins for the scholarship portals.
@@ -27,6 +28,7 @@ export function ScholarshipPortals({
   defaultSuggestion = null,
   canManage,
   revalidateTo,
+  files,
 }: {
   studentId: string;
   portals: ScholarshipPortal[];
@@ -38,6 +40,8 @@ export function ScholarshipPortals({
   defaultSuggestion?: string | null;
   canManage: boolean;
   revalidateTo: string;
+  /** The files kept with the student's logins (0369). */
+  files: readonly LoginFile[];
 }) {
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState("");
@@ -125,6 +129,7 @@ export function ScholarshipPortals({
               revalidateTo={revalidateTo}
               link={links[p.credentialType] ?? null}
               suggestedLink={suggestions[p.credentialType] ?? defaultSuggestion}
+              files={filesForLogin(files, "student", studentId, p.credentialType)}
             />
           ))}
         </div>

@@ -10,6 +10,8 @@ import { scholarshipGate, scholarshipGateMessage } from "@/lib/scholarshipGate";
 import { scholarshipPortals } from "@/lib/scholarshipPortal";
 import { listCredentialTypesAction } from "@/lib/actions/countryTracker";
 import { loadLoginLinks } from "@/lib/credentialLinks";
+import { loadLoginFiles } from "@/lib/loginFilesLoad";
+import { loginTypesWithFiles } from "@/lib/loginFiles";
 import { listScholarshipProofs } from "@/lib/actions/scholarshipProofs";
 import { AddScholarships } from "./AddScholarships";
 import { ScholarshipPortals } from "./ScholarshipPortals";
@@ -142,11 +144,14 @@ export default async function StudentScholarshipTab(props: PageProps<"/students/
   // Proof files per scholarship, and the student's portal logins. Both read
   // here so the client components are handed what they need rather than
   // signing URLs or decrypting anything themselves.
-  const [proofsByScholarship, credentialTypes] = await Promise.all([
+  const [proofsByScholarship, credentialTypes, loginFiles] = await Promise.all([
     listScholarshipProofs((allScholarships ?? []).map((sc) => sc.id)),
     listCredentialTypesAction("student", id),
+    // The files kept with each login (0369).
+    loadLoginFiles(supabase, { studentId: id }),
   ]);
-  const portals = scholarshipPortals(credentialTypes);
+  // A portal with only files kept with it, nothing saved yet, keeps its box.
+  const portals = scholarshipPortals([...new Set([...credentialTypes, ...loginTypesWithFiles(loginFiles, "student", id)])]);
   // Each portal's saved page, and one to offer: the apply page of the body
   // whose name it carries, else of a body the student has applied to.
   const portalLinks = await loadLoginLinks(supabase, "student", id, portals.map((p) => p.credentialType));
@@ -349,6 +354,7 @@ export default async function StudentScholarshipTab(props: PageProps<"/students/
         defaultSuggestion={appliedBodies[0]?.apply_url ?? null}
         canManage={canManage}
         revalidateTo={`/students/${id}/scholarship`}
+        files={loginFiles}
       />
     </div>
   );

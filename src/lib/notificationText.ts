@@ -67,6 +67,7 @@ export function notificationTone(kind: string): NotificationTone {
       return "message";
     case "document_approved":
     case "fee_receipt":
+    case "login_file":
     case "payment":
     case "task_done":
       return "good";

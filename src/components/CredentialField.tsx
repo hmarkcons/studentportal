@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SafeLink } from "@/components/SafeLink";
 import { LoginDetails } from "@/components/LoginDetails";
+import { LoginFiles } from "@/components/LoginFiles";
 import type { StoredLogin } from "@/lib/portalLink";
+import type { LoginFile } from "@/lib/loginFiles";
 
 /**
  * Keeps the browser's password manager, and the usual extensions', out of a
@@ -37,7 +39,8 @@ export const NOT_A_SIGN_IN = {
  * large, to read out or copy; the link is no secret, so it is shown and opened
  * directly, and its field comes filled in: with the saved link, or else with
  * one suggested from what is on file (the programme's application portal, the
- * scholarship body's apply page), to change before saving.
+ * scholarship body's apply page), to change before saving. Under it, the
+ * files kept with the login (0369), each hidden from the student until shown.
  */
 export function CredentialField({
   label,
@@ -47,6 +50,8 @@ export function CredentialField({
   revalidateTo,
   link = null,
   suggestedLink = null,
+  files,
+  filesNote = null,
 }: {
   label: string;
   ownerType: "student" | "application";
@@ -57,6 +62,10 @@ export function CredentialField({
   link?: string | null;
   /** Offered when nothing is saved yet. */
   suggestedLink?: string | null;
+  /** The files kept with this login — required, so no page that offers a login forgets them. */
+  files: readonly LoginFile[];
+  /** Why a file ticked for the student is still out of their sight (a hidden Gmail). */
+  filesNote?: string | null;
 }) {
   const action = storeCredentialAction.bind(null, ownerType, ownerId, credentialType, revalidateTo);
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -135,10 +144,20 @@ export function CredentialField({
           password={revealed.password}
           link={revealed.link}
           onHide={() => setRevealed(null)}
+          files={null}
         />
       )}
       {nothingSaved && !revealed && <p className="mt-2 text-xs text-muted">Nothing is saved for this login yet.</p>}
       {state?.error && <p className="mt-1 text-xs text-danger">{state.error}</p>}
+      <LoginFiles
+        label={label}
+        ownerType={ownerType}
+        ownerId={ownerId}
+        credentialType={credentialType}
+        revalidateTo={revalidateTo}
+        files={files}
+        note={filesNote}
+      />
     </div>
   );
 }

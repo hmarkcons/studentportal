@@ -10,6 +10,7 @@ import { suggestedPortalLink } from "@/lib/portalLink";
 import type { GmailRecoveryStatus } from "@/lib/gmailRecovery";
 import { GmailRecoveryBlock } from "./GmailRecoveryBlock";
 import { GmailVisibility } from "./GmailVisibility";
+import { filesForLogin, loginTypesWithFiles, type LoginFile } from "@/lib/loginFiles";
 
 // visa_appointment_portal is shown to the student on their own Visa tab, so
 // its name has to be the one that page looks for.
@@ -31,6 +32,7 @@ export function PortalCredentialsSection({
   gmailRecovery = null,
   gmailShown = null,
   canShowGmail = false,
+  files,
 }: {
   studentId: string;
   existingTypes: string[];
@@ -44,6 +46,8 @@ export function PortalCredentialsSection({
   gmailShown?: boolean | null;
   /** A Super Admin: the only one who may show or hide it. */
   canShowGmail?: boolean;
+  /** The files kept with the student's logins (0369), theirs and their applications'. */
+  files: readonly LoginFile[];
 }) {
   const [extra, setExtra] = useState<{ label: string; credentialType: string }[]>([]);
   const [newLabel, setNewLabel] = useState("");
@@ -57,6 +61,12 @@ export function PortalCredentialsSection({
     // Named as the email and the message name it, so staff see what the student will.
     if (!shown.has(t)) shown.set(t, credentialLabel(t));
   });
+  // A login with files but nothing saved yet keeps its box, or its files could not be reached.
+  loginTypesWithFiles(files, "student", studentId)
+    .filter(inCredentialsSection)
+    .forEach((t) => {
+      if (!shown.has(t)) shown.set(t, credentialLabel(t));
+    });
   extra.forEach((e) => shown.set(e.credentialType, e.label));
 
   return (
@@ -73,6 +83,12 @@ export function PortalCredentialsSection({
             revalidateTo={`/students/${studentId}`}
             link={links[credentialType] ?? null}
             suggestedLink={suggestedPortalLink(credentialType)}
+            files={filesForLogin(files, "student", studentId, credentialType)}
+            filesNote={
+              credentialType === GMAIL && gmailShown !== true
+                ? "Their Gmail login is hidden from them, so its files stay hidden too, ticked or not, until it is shown."
+                : null
+            }
           />
           {credentialType === GMAIL && <GmailVisibility studentId={studentId} shown={gmailShown} canChange={canShowGmail} />}
           {/* Not a login, so never in what Send to student emails. */}

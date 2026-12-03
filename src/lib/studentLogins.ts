@@ -8,12 +8,28 @@
 // shows it to them (0368), and the Gmail recovery details (0332) are another
 // table that never reaches a student.
 //
+// Each comes with the files kept with it that staff have shown the student
+// (0369); a login with only such files, nothing saved yet, is listed too.
+//
 // Pure apart from the loader, which takes the client it is given, so the unit
 // tests import it directly (scripts/student-logins-test.mjs).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseStoredLogin } from "./portalLink.ts";
 import { PORTAL_LOGIN, credentialLabel, orderLogins } from "./studentCredentials.ts";
 import { scholarshipPortalLabel } from "./scholarshipPortal.ts";
+import { LOGIN_FILES_BUCKET } from "./loginFiles.ts";
+
+/** A file kept with a login, shown to the student (0369). */
+export type MyLoginFile = {
+  id: string;
+  ownerType: "student" | "application";
+  ownerId: string;
+  credentialType: string;
+  name: string;
+  /** Signed for the page; null when it could not be. */
+  url: string | null;
+  addedAt: string | null;
+};
 
 export type MyLogin = {
   ownerType: "student" | "application";
@@ -31,6 +47,8 @@ export type MyLogin = {
   kind: LoginKind;
   /** When HMARK last changed it (0334). */
   updatedAt: string | null;
+  /** The files kept with it that the student is shown, oldest first. */
+  files: MyLoginFile[];
 };
 
 export type MyLoginRow = {
@@ -128,9 +146,53 @@ export function loginsFromRows(rows: readonly MyLoginRow[] | null | undefined): 
       link: stored.link,
       kind: loginKind({ credentialType: row.credential_type, ownerType: row.owner_type }),
       updatedAt: row.updated_at ?? null,
+      files: [],
     });
   }
   return orderLogins(logins);
+}
+
+/**
+ * The files shown to the student, each put with its login. A login with files
+ * but nothing saved yet is listed as well, with no username or password, so a
+ * file shown is never a file with nowhere to be seen. `universities` names the
+ * application of such a login kept against one.
+ */
+export function withLoginFiles(
+  logins: readonly MyLogin[],
+  files: readonly MyLoginFile[],
+  universities: ReadonlyMap<string, string> = new Map()
+): MyLogin[] {
+  const key = (l: { ownerType: string; ownerId: string; credentialType: string }) => `${l.ownerType}|${l.ownerId}|${l.credentialType}`;
+  const byLogin = new Map<string, MyLoginFile[]>();
+  for (const f of [...files].sort((a, b) => String(a.addedAt ?? "").localeCompare(String(b.addedAt ?? "")))) {
+    if (f.credentialType === PORTAL_LOGIN) continue;
+    byLogin.set(key(f), [...(byLogin.get(key(f)) ?? []), f]);
+  }
+  const out: MyLogin[] = logins.map((l) => ({ ...l, files: byLogin.get(key(l)) ?? [] }));
+  const listed = new Set(logins.map(key));
+  for (const [k, kept] of byLogin) {
+    if (listed.has(k)) continue;
+    const { ownerType, ownerId, credentialType } = kept[0];
+    const university =
+      ownerType === "application"
+        ? universities.get(ownerId)?.trim() || logins.find((l) => l.ownerType === "application" && l.ownerId === ownerId)?.university || "your university"
+        : null;
+    out.push({
+      ownerType,
+      ownerId,
+      credentialType,
+      university,
+      label: credentialLabel(credentialType, university),
+      username: "",
+      password: "",
+      link: null,
+      kind: loginKind({ credentialType, ownerType }),
+      updatedAt: null,
+      files: kept,
+    });
+  }
+  return orderLogins(out);
 }
 
 /**
@@ -155,9 +217,61 @@ export function applicationLogins(logins: readonly MyLogin[], applicationId: str
   return logins.filter((l) => l.ownerType === "application" && l.ownerId === applicationId);
 }
 
-/** Every login kept for the signed-in student; none on any error, as if none were saved. */
+/**
+ * Every login kept for the signed-in student, with the files they are shown;
+ * none on any error, as if none were saved. The files are read through their
+ * own session: login_files' policy hands a student only the files shown to
+ * them, of logins they see, and storage signs only those.
+ */
 export async function loadMyLogins(supabase: SupabaseClient): Promise<MyLogin[]> {
-  const { data, error } = await supabase.rpc("my_logins");
+  const [{ data, error }, kept] = await Promise.all([
+    supabase.rpc("my_logins"),
+    supabase
+      .from("login_files")
+      .select("id, owner_type, owner_id, credential_type, file_name, file_path, created_at")
+      .eq("shown_to_student", true)
+      .order("created_at"),
+  ]);
   if (error) return [];
-  return loginsFromRows(data as MyLoginRow[] | null);
+  const logins = loginsFromRows(data as MyLoginRow[] | null);
+  const rows = (kept.error ? [] : (kept.data ?? [])) as {
+    id: string;
+    owner_type: string;
+    owner_id: string;
+    credential_type: string;
+    file_name: string;
+    file_path: string;
+    created_at: string | null;
+  }[];
+  if (!rows.length) return logins;
+
+  // The university of a login kept against an application that has files but nothing saved yet.
+  const listed = new Set(logins.map((l) => `${l.ownerType}|${l.ownerId}`));
+  const unnamed = [...new Set(rows.filter((r) => r.owner_type === "application" && !listed.has(`application|${r.owner_id}`)).map((r) => r.owner_id))];
+  const [signed, apps] = await Promise.all([
+    supabase.storage.from(LOGIN_FILES_BUCKET).createSignedUrls(
+      rows.map((r) => r.file_path),
+      3600
+    ),
+    unnamed.length ? supabase.from("applications").select("id, university:universities(name)").in("id", unnamed) : Promise.resolve({ data: [] }),
+  ]);
+  const urls = new Map<string, string>();
+  for (const s of signed.data ?? []) if (s.signedUrl && !s.error && s.path) urls.set(s.path, s.signedUrl);
+  const universities = new Map<string, string>();
+  for (const a of (apps.data ?? []) as { id: string; university: { name?: string | null } | { name?: string | null }[] | null }[]) {
+    const name = (Array.isArray(a.university) ? a.university[0]?.name : a.university?.name)?.trim();
+    if (name) universities.set(a.id, name);
+  }
+  const files: MyLoginFile[] = rows
+    .filter((r) => r.owner_type === "student" || r.owner_type === "application")
+    .map((r) => ({
+      id: r.id,
+      ownerType: r.owner_type as "student" | "application",
+      ownerId: r.owner_id,
+      credentialType: r.credential_type,
+      name: r.file_name,
+      url: urls.get(r.file_path) ?? null,
+      addedAt: r.created_at,
+    }));
+  return withLoginFiles(logins, files, universities);
 }

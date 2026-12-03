@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, KeyRound } from "lucide-react";
+import { Check, Copy, ExternalLink, KeyRound, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { StoredFileLink } from "@/components/StoredFileLink";
 import { linkHref } from "@/lib/catalogueText";
 import { loginAccent, type LoginKind } from "@/lib/studentLogins";
 import { ACCENT_CLASSES, LOGIN_KIND_ICON } from "@/components/studentPortal/loginKinds";
@@ -22,7 +23,8 @@ function updatedLine(iso: string | null | undefined): string | null {
  *
  * Staff see it when they press Reveal (CredentialField); a registered student
  * sees their own this way on their pages, with no Reveal (0333) — each kind of
- * account in its own colour and icon, and when HMARK last changed it.
+ * account in its own colour and icon, and when HMARK last changed it — with
+ * the files kept with it that staff have shown them (0369).
  */
 export function LoginDetails({
   label,
@@ -35,6 +37,7 @@ export function LoginDetails({
   caption,
   updatedAt,
   id,
+  files,
   className = "",
 }: {
   label: string;
@@ -52,6 +55,12 @@ export function LoginDetails({
   updatedAt?: string | null;
   /** Its address on the page, which the Dashboard links to — and lights up when it is. */
   id?: string;
+  /**
+   * The student's pages: the files kept with it that they are shown. Required,
+   * so no page that shows a student their login leaves its files off; staff
+   * (Reveal) pass null, their files being under the login already.
+   */
+  files: readonly { id: string; name: string; url: string | null }[] | null;
   className?: string;
 }) {
   // Only ever a web address: anything else is not offered as a button.
@@ -105,10 +114,28 @@ export function LoginDetails({
           )}
         </div>
       </div>
-      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
-        <Line name="Username" value={username} field="username" />
-        <Line name="Password" value={password} field="password" />
-      </dl>
+      {/* Only files kept with it, nothing saved yet: no empty username and password to puzzle over. */}
+      {(username || password || !files?.length) && (
+        <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+          <Line name="Username" value={username} field="username" />
+          <Line name="Password" value={password} field="password" />
+        </dl>
+      )}
+      {files && files.length > 0 && (
+        <div className="mt-3" data-login-details-files>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Files</p>
+          <ul className="mt-1 flex flex-col gap-1">
+            {files.map((f) => (
+              <li key={f.id} className="flex items-center gap-1.5" data-login-details-file={f.id}>
+                <Paperclip aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted" />
+                <StoredFileLink href={f.url} name={f.name} className="break-all text-sm font-medium text-primary hover:underline">
+                  {f.name}
+                </StoredFileLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
