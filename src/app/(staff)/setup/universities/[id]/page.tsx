@@ -22,6 +22,8 @@ import { MessageThread, type MessageRow } from "@/components/MessageThread";
 import { StoredFileLink } from "@/components/StoredFileLink";
 import { DeadlinesReportPanel } from "@/components/reports/DeadlinesReportPanel";
 import { loadUniversityProgrammeOptions } from "@/lib/reports/universityDeadlinesLoad";
+import { UniversityOpeningsPanel } from "@/components/reports/UniversityOpeningsPanel";
+import { blankOpeningsFilters, monthOptions } from "@/lib/reports/universityOpeningsReport";
 
 export default async function UniversityDetailPage(props: PageProps<"/setup/universities/[id]">) {
   const { id } = await props.params;
@@ -157,6 +159,22 @@ export default async function UniversityDetailPage(props: PageProps<"/setup/univ
             universities={[]}
             programmes={reportProgrammes}
             lockUniversity
+          />
+        </Card>
+      )}
+
+      {canReport && (
+        <Card className="mb-6">
+          <UniversityOpeningsPanel
+            title="Open for applications"
+            description="Whether this university is open now or in a month you choose, round by round — alone, or with the registered students who have applied here or are about to. As PDF or Excel."
+            kind="open"
+            chooseKind
+            countries={[]}
+            initial={blankOpeningsFilters(today, "now", university.destination_id as string, [id])}
+            universities={[]}
+            months={monthOptions(today)}
+            lockUniversity={{ id, name: university.name as string }}
           />
         </Card>
       )}

@@ -77,6 +77,20 @@ export const REPORT_CATALOGUE: ReportCatalogueEntry[] = [
     roles: ["super_admin", "processing"],
   },
   {
+    href: "/reports/universities-open",
+    label: "Universities open for applications",
+    description: "A country's universities — all, one or several — open now or in a month you choose, round by round, from the deadlines on file. Download as PDF or Excel.",
+    // Super Admin and Processing, as the office asked (2026-12-04).
+    roles: ["super_admin", "processing"],
+  },
+  {
+    href: "/reports/university-applications",
+    label: "Universities & students' applications",
+    description: "The same universities, and under each the registered students who have applied there or are about to, from their Applications tabs. Download as PDF or Excel.",
+    // Super Admin and Processing, as the office asked (2026-12-04).
+    roles: ["super_admin", "processing"],
+  },
+  {
     href: "/reports/revenue-commission",
     label: "Revenue & commission",
     description: "Invoiced revenue, collections, and commission totals.",

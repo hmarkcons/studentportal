@@ -14,6 +14,9 @@ import { loadRegisteredStudents } from "@/lib/reports/applicationsStatusLoad";
 import { studentSectionAccess } from "@/lib/auth/studentSectionAccess";
 import { importApplications } from "@/lib/actions/applicationImport";
 import { ImportApplications } from "./ImportApplications";
+import { UniversityOpeningsPanel } from "@/components/reports/UniversityOpeningsPanel";
+import { loadDeadlineCountries } from "@/lib/reports/universityDeadlinesLoad";
+import { blankOpeningsFilters, monthOptions } from "@/lib/reports/universityOpeningsReport";
 
 /**
  * Every application the viewer can see, as one table (ApplicationsTable):
@@ -33,7 +36,8 @@ export default async function ApplicationsPage() {
   const isSuperAdmin = hasRole(staff, "super_admin");
   // The applications report's panel: Super Admin and Processing, as the office asked (2026-11-18).
   const canReport = hasRole(staff, "super_admin", "processing");
-  const reportStudents = canReport ? await loadRegisteredStudents(supabase) : [];
+  const [reportStudents, reportCountries] = canReport ? await Promise.all([loadRegisteredStudents(supabase), loadDeadlineCountries(supabase)]) : [[], []];
+  const today = karachiToday();
   const columns = orderedApplicationColumns(savedOrder?.column_keys, "all").map((c) => ({ key: c.key, header: c.header }));
   const studentCount = new Set(rows.map((r) => r.studentId)).size;
 
@@ -73,12 +77,25 @@ export default async function ApplicationsPage() {
           />
         </Card>
       )}
+      {canReport && (
+        <Card className="mb-4">
+          <UniversityOpeningsPanel
+            title="Universities and students' applications"
+            description="A country's universities — all, one or several — how each stands for applications now or in a month, and the registered students who have applied there or are about to. As PDF or Excel."
+            kind="applications"
+            countries={reportCountries}
+            initial={blankOpeningsFilters(today, "any")}
+            universities={[]}
+            months={monthOptions(today)}
+          />
+        </Card>
+      )}
       <ApplicationsTable
         rows={rows}
         programsByUniversity={programsByUniversity}
         columns={columns}
         scope="all"
-        today={karachiToday()}
+        today={today}
         canEditCatalogue={isSuperAdmin}
         canDelete={isSuperAdmin || hasRole(staff, "management")}
         exportHref="/api/export/applications"

@@ -13,6 +13,10 @@ import { loginEmailMatches } from "@/lib/loginEmailSearch";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { Card } from "@/components/ui/Card";
 import { ReportFilterPanel } from "@/components/reports/ReportFilterPanel";
+import { UniversityOpeningsPanel } from "@/components/reports/UniversityOpeningsPanel";
+import { loadDeadlineCountries } from "@/lib/reports/universityDeadlinesLoad";
+import { blankOpeningsFilters, monthOptions as reportMonths } from "@/lib/reports/universityOpeningsReport";
+import { karachiToday } from "@/lib/calendarDates";
 import { showOptions } from "@/lib/documentChecklistReport";
 
 type StudentRow = {
@@ -136,6 +140,8 @@ export default async function StudentsPage(props: { searchParams: Promise<Record
   const canDelete = hasRole(staffRow, "super_admin") || hasRole(staffRow, "processing");
   // The documents report's panel: Super Admin and Processing, as the office asked (2026-11-18).
   const canReport = hasRole(staffRow, "super_admin", "processing");
+  // The universities and students' applications report's countries (2026-12-04), for the same people.
+  const reportCountries = canReport ? await loadDeadlineCountries(supabase) : [];
 
   // The filter choices, from every student rather than the page shown.
   const counselorIdByName = new Map<string, string>();
@@ -364,6 +370,19 @@ export default async function StudentsPage(props: { searchParams: Promise<Record
             reportHref="/reports/documents-checklist"
             downloadHref="/reports/documents-checklist/download"
             selects={[{ name: "show", label: "Documents", options: showOptions() }]}
+          />
+        </Card>
+      )}
+      {canReport && (
+        <Card className="mt-4">
+          <UniversityOpeningsPanel
+            title="Universities and students' applications"
+            description="A country's universities — all, one or several — how each stands for applications now or in a month, and the registered students who have applied there or are about to. As PDF or Excel."
+            kind="applications"
+            countries={reportCountries}
+            initial={blankOpeningsFilters(karachiToday(), "any")}
+            universities={[]}
+            months={reportMonths(karachiToday())}
           />
         </Card>
       )}

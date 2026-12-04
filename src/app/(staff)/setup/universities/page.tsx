@@ -10,6 +10,9 @@ import { ImportCatalogueForm } from "./ImportCatalogueForm";
 import { UniversityBrowser, type BrowserUniversity } from "./UniversityBrowser";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { DeadlinesReportPanel } from "@/components/reports/DeadlinesReportPanel";
+import { UniversityOpeningsPanel } from "@/components/reports/UniversityOpeningsPanel";
+import { blankOpeningsFilters, monthOptions } from "@/lib/reports/universityOpeningsReport";
+import { karachiToday } from "@/lib/calendarDates";
 
 export default async function UniversitiesPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await props.searchParams;
@@ -60,6 +63,20 @@ export default async function UniversitiesPage(props: { searchParams: Promise<Re
             initial={{ country: "", university: "", level: "all", field: "", programme: "" }}
             universities={[]}
             programmes={[]}
+          />
+        </Card>
+      )}
+      {canReport && (
+        <Card className="mb-6">
+          <UniversityOpeningsPanel
+            title="Universities open for applications"
+            description="A country's universities — all, one or several — open now or in a month you choose, alone or with the registered students who have applied there or are about to. As PDF or Excel."
+            kind="open"
+            chooseKind
+            countries={(destinations ?? []).map((d) => ({ value: d.id as string, label: (d.display_name as string | null) ?? "Unnamed country" }))}
+            initial={blankOpeningsFilters(karachiToday(), "now")}
+            universities={[]}
+            months={monthOptions(karachiToday())}
           />
         </Card>
       )}

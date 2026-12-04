@@ -88,6 +88,7 @@
     "check:mobileupload": "node scripts/verify-mobile-uploads.mjs",
     "check:appimport": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-application-import.mjs",
     "check:loginfiles": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-login-files.mjs",
+    "check:uniopen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-university-openings.mjs",
     "check:avatars": "node scripts/verify-avatars.mjs",
     "check:signinlanding": "node scripts/verify-sign-in-landing.mjs",
     "check:aeo": "node scripts/verify-aeo.mjs",

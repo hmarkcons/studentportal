@@ -36,6 +36,12 @@ export async function loadDeadlinesInput(supabase: SupabaseClient, filters: Dead
     loadCountryUniversities(supabase, filters.country),
   ]);
   const ids = (filters.university ? universities.filter((u) => u.id.toLowerCase() === filters.university) : universities).map((u) => u.id);
+  const programmes = await loadProgrammesWithRounds(supabase, ids);
+  return { countryName: (country?.display_name as string | null) ?? null, universities, programmes };
+}
+
+/** These universities' programmes, each with every round — paged, since a country holds thousands. */
+export async function loadProgrammesWithRounds(supabase: SupabaseClient, ids: readonly string[]): Promise<DeadlineProgramme[]> {
   const raw: Raw[] = [];
   for (let i = 0; i < ids.length; i += 100) {
     const chunk = ids.slice(i, i + 100);
@@ -52,7 +58,7 @@ export async function loadDeadlinesInput(supabase: SupabaseClient, filters: Dead
       ))
     );
   }
-  const programmes: DeadlineProgramme[] = raw.map((p) => ({
+  return raw.map((p) => ({
     id: p.id,
     universityId: p.university_id,
     name: p.name,
@@ -68,7 +74,6 @@ export async function loadDeadlinesInput(supabase: SupabaseClient, filters: Dead
       sortOrder: r.sort_order ?? 0,
     })),
   }));
-  return { countryName: (country?.display_name as string | null) ?? null, universities, programmes };
 }
 
 /** One university's programmes, for the Programmes dropdown: "Name — Level". */
