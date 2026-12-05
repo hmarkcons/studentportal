@@ -39,13 +39,13 @@ type Raw = {
   deadline: string | null;
   created_at: string;
   program: One<{ name: string; level: string | null; application_deadline: string | null }>;
-  round: One<{ label: string | null; application_deadline: string | null }>;
+  round: One<{ label: string | null; application_deadline: string | null; deadline_text: string | null }>;
   student: One<{ full_name: string | null; student_code: string | null; registered_at: string | null; processing_officer: One<{ full_name: string | null }> }>;
 };
 
 const SELECT = `id, student_id, university_id, cycle_id, current_stage, deadline, created_at,
   program:programs(name, level, application_deadline),
-  round:program_intake_rounds(label, application_deadline),
+  round:program_intake_rounds(label, application_deadline, deadline_text),
   student:leads(full_name, student_code, registered_at, processing_officer:staff!processing_officer_id(full_name))`;
 
 /**
@@ -102,6 +102,7 @@ export async function loadApplicationsAt(supabase: SupabaseClient, universityIds
       level: program?.level ?? null,
       roundLabel: round?.label ?? null,
       deadline: applicationDeadline(a.deadline, round?.application_deadline, program?.application_deadline),
+      deadlineText: round?.deadline_text ?? null,
       stage: a.current_stage,
       createdAt: a.created_at,
       submittedAt: firstSubmittedAt({ stage: a.current_stage, pipeline, createdAt: a.created_at }, historyOf.get(a.id) ?? []),

@@ -166,6 +166,7 @@ const app = (id, universityId, stage, extra = {}) => ({
   level: "Masters",
   roundLabel: "Round 1",
   deadline: "2026-12-20",
+  deadlineText: null,
   stage,
   createdAt: "2026-11-01T00:00:00Z",
   submittedAt: null,
@@ -208,6 +209,18 @@ test("with the students' applications: submitted first, then to be submitted; re
   assert.equal(masters.rows[0].group, "Alpha University · Rome · Public — Open now · next Apply by 20 Dec 2026");
   const sumNow = Object.fromEntries(masters.summary.map((s) => [s.label, s.value]));
   assert.equal(sumNow["Open now"], "1");
+
+  const worded = buildUniversityApplicationsReport(
+    INPUT,
+    [app("t", U1, "documents_pending", { deadline: null, deadlineText: "Not yet published - expected Feb 2027" }), app("n", U1, "documents_pending", { deadline: null })],
+    { country: C, universities: [U1], when: "any", month: "2026-12", level: "all" },
+    META
+  );
+  assert.deepEqual(
+    worded.rows.map((x) => x.cells.applyBy),
+    ["—", "Not yet published - expected Feb 2027"],
+    "a round's deadline in words is shown in place of the date; nothing on file is a dash"
+  );
 
   const julyOnly = buildUniversityApplicationsReport(INPUT, apps, { country: C, universities: [], when: "month", month: "2027-07", level: "all" }, META);
   assert.equal(julyOnly.rows.length, 0, "the same universities as the open report: none open in July");

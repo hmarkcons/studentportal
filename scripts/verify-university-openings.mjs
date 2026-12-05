@@ -214,7 +214,9 @@ try {
   // ------------------------------------------------------------ a counsellor
   const cp = await signIn(browser, coun.email);
   await cp.goto(`${BASE}/reports/universities-open?${q("when=now")}`, { waitUntil: "domcontentloaded" });
-  ok("a counsellor is turned away from the report", Boolean(await poll(async () => (new URL(cp.url()).pathname === "/dashboard" ? true : null), 30)), cp.url());
+  // Without page.reports the section's PageGuard refuses in place; with it, requireReportAccess redirects.
+  const turnedAway = await poll(async () => (new URL(cp.url()).pathname === "/dashboard" || (await cp.locator("[data-no-page-access]").count()) > 0 ? true : null), 30);
+  ok("a counsellor is turned away from the report, shown no table", Boolean(turnedAway) && (await cp.locator("[data-table-report]").count()) === 0, cp.url());
   const refused = await cp.request.get(`${BASE}/reports/university-applications/download?${q("when=any")}&format=pdf`);
   ok("...refused its download", refused.status() === 403, String(refused.status()));
   ok("...and shown no panel on Applications", !(await panelOn(cp, "/applications", "university-applications")));

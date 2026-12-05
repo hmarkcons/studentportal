@@ -184,6 +184,8 @@ export type OpeningApplication = {
   level: string | null;
   roundLabel: string | null;
   deadline: string | null;
+  /** The round's deadline in words ("Not yet published…"), shown when no date is on file. */
+  deadlineText: string | null;
   stage: string;
   createdAt: string;
   submittedAt: string | null;
@@ -391,7 +393,7 @@ export function buildUniversityApplicationsReport(
           programme: a.programName ?? "—",
           level: a.level ?? "—",
           round: a.roundLabel?.trim() || "—",
-          applyBy: day(a.deadline) ?? "—",
+          applyBy: day(a.deadline) ?? (a.deadlineText?.trim() || "—"),
           stage: stageLabel(a.stage),
           status: category === "submitted" ? `Submitted${a.submittedAt ? ` ${day(a.submittedAt)}` : ""}` : "To be submitted",
           officer: a.officer ?? "—",
