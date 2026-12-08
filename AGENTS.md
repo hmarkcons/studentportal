@@ -105,6 +105,12 @@ may assume its format:
   in place of the date, and only `start_date` / `application_deadline` drive
   reminders, "closed" and the calendar. Read rounds for display with the two
   text columns, or a "Rolling" round shows as a round with no dates.
+- A round's **`start_date` is the day its applications open**, not the course
+  start, whatever older code and the column's comment say: staff entered it
+  that way (nearly every one falls before its deadline), and it is labelled
+  "Applications open" since 2026-12-07. Only `application_deadline` closes a
+  round; a round is open between the two dates, and one missing either cannot
+  be called open (the universities-open report lists it under To check).
 
 **A student can read their own `leads` row** (`leads_select_self`, 0022), so a
 column added to `leads` is readable from the student's own session, through

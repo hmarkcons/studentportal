@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/Card";
 export default async function UniversityApplicationsReportPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { supabase, staff } = await requireReportAccess("/reports/university-applications");
   const today = karachiToday();
-  const filters = parseOpeningsFilters(await props.searchParams, { today, defaultWhen: "any" });
+  const filters = parseOpeningsFilters(await props.searchParams, { today });
   const [countries, universities, input] = await Promise.all([
     loadDeadlineCountries(supabase),
     filters.country ? loadOpeningsUniversityOptions(supabase, filters.country) : Promise.resolve([]),

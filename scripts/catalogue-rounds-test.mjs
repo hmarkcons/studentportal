@@ -203,7 +203,8 @@ test("open rounds come first, soonest first; closed ones follow, most recent fir
     ],
     TODAY
   );
-  assert.deepEqual(ordered.map((r) => r.label), ["next", "start only", "late", "recent", "old"]);
+  // "start only" has only the day applications open: nothing to have closed, so it sorts with the worded rounds.
+  assert.deepEqual(ordered.map((r) => r.label), ["next", "late", "start only", "recent", "old"]);
 });
 
 // ---------------------------------------------------------- the export

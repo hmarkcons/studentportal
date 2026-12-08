@@ -127,6 +127,11 @@ test("a deadline is closed, closing soon, open — or words", () => {
   assert.deepEqual(deadlineStatus({ deadline: "2026-11-28", deadlineText: null }, today), { label: "Closes in 10 days", tone: "warn" });
   assert.deepEqual(deadlineStatus({ deadline: "2027-03-01", deadlineText: null }, today), { label: "Open", tone: "good" });
   assert.deepEqual(deadlineStatus({ deadline: null, deadlineText: "Rolling" }, today), { label: "Rolling", tone: null });
+  // startDate is the day applications open: before it the round is not open, whatever its deadline.
+  assert.deepEqual(deadlineStatus({ deadline: "2027-03-01", deadlineText: null, startDate: "2027-01-10" }, today), { label: "Opens 10 Jan 2027", tone: null });
+  assert.deepEqual(deadlineStatus({ deadline: "2027-03-01", deadlineText: null, startDate: "2026-11-18" }, today), { label: "Open", tone: "good" });
+  assert.deepEqual(deadlineStatus({ deadline: null, deadlineText: "Not yet published", startDate: "2027-01-10" }, today), { label: "Opens 10 Jan 2027", tone: null });
+  assert.deepEqual(deadlineStatus({ deadline: "2026-11-01", deadlineText: null, startDate: "2027-01-10" }, today), { label: "Closed", tone: "muted" }, "a passed deadline is closed");
 });
 
 test("one programme only within one university", () => {
@@ -139,7 +144,7 @@ test("one programme only within one university", () => {
 });
 
 test("no programme selection: each university's rounds once, with how many programmes share them", () => {
-  const round = (label, deadline) => ({ label, deadline, startDate: "2027-09-01", startText: null, deadlineText: null, sortOrder: 1 });
+  const round = (label, deadline) => ({ label, deadline, startDate: "2026-10-01", startText: null, deadlineText: null, sortOrder: 1 });
   const input = {
     countryName: "Italy (Public)",
     universities: [{ id: "u1", name: "Padova", city: "Padova", type: "public" }, { id: "u2", name: "Bologna", city: null, type: "public" }],

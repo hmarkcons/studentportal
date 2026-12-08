@@ -113,11 +113,15 @@ export function atLevel(level: string | null, wanted: ReportLevel): boolean {
 const SOON_DAYS = 30;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-/** Whether a round's deadline has passed, is close, or is open — or is words ("Rolling"). */
-export function deadlineStatus(r: Pick<DeadlineRound, "deadline" | "deadlineText">, today: string): { label: string; tone: RowTone | null } {
-  if (!r.deadline) return r.deadlineText ? { label: r.deadlineText, tone: null } : { label: "No deadline on file", tone: "muted" };
-  const left = daysBetween(today, r.deadline);
-  if (left < 0) return { label: "Closed", tone: "muted" };
+/**
+ * Whether a round's deadline has passed, is close, or is open — or is words ("Rolling").
+ * A round whose applications open later (startDate, 2026-12-07) is not open yet.
+ */
+export function deadlineStatus(r: Pick<DeadlineRound, "deadline" | "deadlineText"> & { startDate?: string | null }, today: string): { label: string; tone: RowTone | null } {
+  const left = r.deadline ? daysBetween(today, r.deadline) : null;
+  if (left !== null && left < 0) return { label: "Closed", tone: "muted" };
+  if (r.startDate && r.startDate > today) return { label: `Opens ${day(r.startDate) ?? r.startDate}`, tone: null };
+  if (left === null) return r.deadlineText ? { label: r.deadlineText, tone: null } : { label: "No deadline on file", tone: "muted" };
   if (left === 0) return { label: "Closes today", tone: "bad" };
   if (left <= SOON_DAYS) return { label: `Closes in ${left} day${left === 1 ? "" : "s"}`, tone: "warn" };
   return { label: "Open", tone: "good" };
@@ -156,10 +160,12 @@ export function buildDeadlinesReport(
   let open = 0;
   let soon = 0;
   let closed = 0;
+  let later = 0;
   const tally = (tone: RowTone | null, label: string) => {
     if (tone === "good") open++;
     else if (tone === "warn" || tone === "bad") soon++;
     else if (label === "Closed") closed++;
+    else if (label.startsWith("Opens ")) later++;
   };
   const sortedUnis = [...unis].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
   const groupOf = (u: DeadlineUniversity) => [u.name, u.city, u.type ? (u.type === "public" ? "Public" : u.type === "private" ? "Private" : u.type) : null].filter(Boolean).join(" · ");
@@ -227,6 +233,7 @@ export function buildDeadlinesReport(
       { label: "Programmes", value: String(programmes.length) },
       { label: "Open", value: String(open), tone: "good" },
       { label: `Closing within ${SOON_DAYS} days`, value: String(soon), tone: "warn" },
+      { label: "Not open yet", value: String(later) },
       { label: "Closed", value: String(closed), tone: "muted" },
     ],
     columns:
@@ -234,7 +241,7 @@ export function buildDeadlinesReport(
         ? [
             { key: "round", header: "Round", width: 1.4 },
             { key: "applyBy", header: "Apply by", width: 1.3 },
-            { key: "starts", header: "Course starts", width: 1.3 },
+            { key: "starts", header: "Applications open", width: 1.3 },
             { key: "programmes", header: "Programmes", width: 1 },
             { key: "status", header: "Status", width: 1.3 },
           ]
@@ -244,7 +251,7 @@ export function buildDeadlinesReport(
             { key: "field", header: "Field", width: 1.6 },
             { key: "round", header: "Round", width: 1 },
             { key: "applyBy", header: "Apply by", width: 1.1 },
-            { key: "starts", header: "Course starts", width: 1.1 },
+            { key: "starts", header: "Applications open", width: 1.1 },
             { key: "status", header: "Status", width: 1.2 },
           ],
     rows,

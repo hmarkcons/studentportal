@@ -105,7 +105,7 @@ const ROUND_EXAMPLES: RoundRow[] = [
   { destination: "Italy (Public)", university_name: EXAMPLE_UNIVERSITY, level: "masters", program_name: "",
     round: "3rd call", start_date: "", application_deadline: "2027-07-15" },
   { destination: "Italy (Public)", university_name: EXAMPLE_UNIVERSITY, level: "masters", program_name: "Data Science",
-    round: "Late", start_date: "2027-10-01", application_deadline: "2027-08-31" },
+    round: "Late", start_date: "2027-07-16", application_deadline: "2027-08-31" },
 ];
 
 export async function GET() {

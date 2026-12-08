@@ -41,7 +41,7 @@ export async function setRoundsForPrograms(universityId: string, _prevState: unk
 
   if (programIds.length === 0) return { error: "Choose at least one programme." };
   if (rounds.length === 0) {
-    return { error: "Add at least one round with a course start or an apply-by date — a date or words." };
+    return { error: "Add at least one round with an applications-open or an apply-by date — a date or words." };
   }
 
   // Never trust the ids the form sent. Without this, a tampered-with or stale

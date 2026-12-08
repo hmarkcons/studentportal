@@ -50,7 +50,7 @@ export function roundFieldValue(text: string | null | undefined, date: string | 
   return text ?? roundDateForInput(date);
 }
 
-/** A round's start as a reader is shown it: its words, or its date. Null when it has neither. */
+/** When a round's applications open (start_date / start_text), as a reader is shown it: its words, or its date. Null when it has neither. */
 export function roundStartShown(round: ProgramRound): string | null {
   return round.start_text ?? (round.start_date ? formatDateOnly(round.start_date, ROUND_DATE_FORMAT) : null);
 }
@@ -74,9 +74,9 @@ export function sortRounds<T extends ProgramRound>(rounds: readonly T[]): T[] {
  * The round a reader actually wants to see.
  *
  * A programme with four rounds should not lead with the one that closed in
- * January. So: the first round still open — its deadline has not passed, or it
- * has no deadline and its course has not started. Failing that, every round has
- * gone, and the last one is the most informative thing to show.
+ * January. So: the first round still open — its deadline has not passed; then
+ * one with no deadline date, which cannot have closed. Failing that, every
+ * round has gone, and the last one is the most informative thing to show.
  *
  * Without a `today` there is nothing to compare against, so the first round
  * stands. That is the same fallback ProgramDates uses for its "closed" marker.
@@ -86,14 +86,10 @@ export function nextRound<T extends ProgramRound>(rounds: readonly T[], today?: 
   if (ordered.length === 0) return null;
   if (!today) return ordered[0];
 
-  const stillOpen = ordered.find((r) => {
-    if (r.application_deadline) return daysUntil(r.application_deadline, today) >= 0;
-    if (r.start_date) return daysUntil(r.start_date, today) >= 0;
-    return false;
-  });
-  // A round given only in words ("Rolling") has no date to have passed, so it
-  // leads over a round that has closed.
-  const worded = ordered.find((r) => !r.application_deadline && !r.start_date);
+  const stillOpen = ordered.find((r) => r.application_deadline && daysUntil(r.application_deadline, today) >= 0);
+  // A round with no apply-by date ("Rolling", or only the day it opens) has no
+  // date to have passed, so it leads over a round that has closed.
+  const worded = ordered.find((r) => !r.application_deadline);
 
   return stillOpen ?? worded ?? ordered[ordered.length - 1];
 }
@@ -111,7 +107,7 @@ export function roundOptionLabel(round: ProgramRound, today?: string): string {
   const parts: string[] = [];
   const start = roundStartShown(round);
   const deadline = roundDeadlineShown(round);
-  if (start) parts.push(`starts ${start}`);
+  if (start) parts.push(`opens ${start}`);
   if (deadline) parts.push(roundIsClosed(round, today) ? `closed ${deadline}` : `apply by ${deadline}`);
   return parts.length > 0 ? `${round.label} — ${parts.join(", ")}` : round.label;
 }
@@ -119,8 +115,8 @@ export function roundOptionLabel(round: ProgramRound, today?: string): string {
 /** True once this round can no longer be applied for. */
 export function roundIsClosed(round: ProgramRound, today?: string): boolean {
   if (!today) return false;
+  // Only the apply-by date closes a round: start_date is the day applications open (2026-12-07).
   if (round.application_deadline) return daysUntil(round.application_deadline, today) < 0;
-  if (round.start_date) return daysUntil(round.start_date, today) < 0;
   return false;
 }
 

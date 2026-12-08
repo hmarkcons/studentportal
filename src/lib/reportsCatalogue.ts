@@ -79,7 +79,7 @@ export const REPORT_CATALOGUE: ReportCatalogueEntry[] = [
   {
     href: "/reports/universities-open",
     label: "Universities open for applications",
-    description: "A country's universities — all, one or several — open now or in a month you choose, round by round, from the deadlines on file. Download as PDF or Excel.",
+    description: "A country's universities — all, one or several — open now or in a month you choose, round by round, from the dates applications open and close. Download as PDF or Excel.",
     // Super Admin and Processing, as the office asked (2026-12-04).
     roles: ["super_admin", "processing"],
   },

@@ -97,9 +97,10 @@ try {
   const { data: phys } = await admin.from("programs").insert({ university_id: uni.id, level: "masters", name: `zztmp Physics ${RUN}`, core_field: "Physics" }).select("id").single();
   ok("the fixture programmes are classified as expected", cs.field_group === "computer_science" && med.field_group === "medicine", JSON.stringify({ cs: cs.field_group, med: med.field_group }));
   await admin.from("program_intake_rounds").insert([
-    { program_id: cs.id, label: "Round 1", application_deadline: shift(today, 60), start_date: shift(today, 300), sort_order: 1 },
-    { program_id: cs.id, label: "Round 2", application_deadline: shift(today, 10), start_date: shift(today, 300), sort_order: 2 },
-    { program_id: med.id, label: "Main", application_deadline: shift(today, -3), start_date: shift(today, 280), sort_order: 1 },
+    // start_date is the day applications open (2026-12-07): all three opened before today.
+    { program_id: cs.id, label: "Round 1", application_deadline: shift(today, 60), start_date: shift(today, -30), sort_order: 1 },
+    { program_id: cs.id, label: "Round 2", application_deadline: shift(today, 10), start_date: shift(today, -30), sort_order: 2 },
+    { program_id: med.id, label: "Main", application_deadline: shift(today, -3), start_date: shift(today, -60), sort_order: 1 },
   ]);
   for (const [stage, prog] of [["application_submitted", cs.id], ["documents_pending", econ.id], ["rejected", med.id], ["declined", phys.id]]) {
     const { error } = await admin.from("applications").insert({ student_id: owing, university_id: uni.id, program_id: prog, intake: "Fall 2099", current_stage: stage });

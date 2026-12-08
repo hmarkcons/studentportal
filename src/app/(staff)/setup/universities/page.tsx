@@ -74,7 +74,7 @@ export default async function UniversitiesPage(props: { searchParams: Promise<Re
             kind="open"
             chooseKind
             countries={(destinations ?? []).map((d) => ({ value: d.id as string, label: (d.display_name as string | null) ?? "Unnamed country" }))}
-            initial={blankOpeningsFilters(karachiToday(), "now")}
+            initial={blankOpeningsFilters(karachiToday())}
             universities={[]}
             months={monthOptions(karachiToday())}
           />

@@ -239,7 +239,7 @@ export function roundSaysSomething(r: { start_date: string | null; application_d
  *
  *   Round 1|2026-09-01|2026-01-15; Round 2|2027-02-01|2026-09-15
  *
- * Semicolons between rounds, pipes between label, course start and apply-by. A
+ * Semicolons between rounds, pipes between label, applications open and apply-by. A
  * round needs at least one of the two dates or there is nothing to record; the
  * label may be left empty and is numbered.
  */
@@ -374,9 +374,8 @@ export type RoundLike = {
 
 const labelKey = (label: string) => label.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** The date a round is decided by: its deadline, or its start when it has no deadline. */
-const keyDate = (r: { start_date: string | null; application_deadline: string | null }) =>
-  r.application_deadline ?? r.start_date ?? "";
+/** The date a round closes on. Its start_date is when applications open, which closes nothing (2026-12-07). */
+const keyDate = (r: { application_deadline: string | null }) => r.application_deadline ?? "";
 
 /**
  * Rounds in the order the rest of the app needs them.
@@ -404,12 +403,12 @@ export function orderRounds<T extends { label: string; start_date: string | null
   return [...open, ...worded, ...closed];
 }
 
-/** A round's start or deadline as a report says it: the words when there are some, else the date. */
+/** When a round opens, or its deadline, as a report says it: the words when there are some, else the date. */
 const shownStart = (r: RoundDates) => r.start_text ?? r.start_date;
 const shownDeadline = (r: RoundDates) => r.deadline_text ?? r.application_deadline;
 
 const describeRound = (r: RoundDates) =>
-  [shownDeadline(r) && `apply by ${shownDeadline(r)}`, shownStart(r) && `starts ${shownStart(r)}`]
+  [shownDeadline(r) && `apply by ${shownDeadline(r)}`, shownStart(r) && `opens ${shownStart(r)}`]
     .filter(Boolean)
     .join(", ");
 

@@ -21,7 +21,7 @@ function RoundLine({
   const start = roundStartShown(round);
   const deadline = roundDeadlineShown(round);
   if (withLabel) parts.push(<span className="font-medium">{round.label}</span>);
-  if (start) parts.push(<>{round.start_text && !round.start_date ? `start: ${start}` : `starts ${start}`}</>);
+  if (start) parts.push(<>{round.start_text && !round.start_date ? `opens: ${start}` : `opens ${start}`}</>);
   if (deadline) {
     parts.push(
       <span className={closed ? "font-medium text-danger" : ""}>

@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const format = params.get("format") === "xlsx" ? "xlsx" : params.get("format") === "pdf" ? "pdf" : null;
   if (!format) return refuse(400, "Ask for format=pdf or format=xlsx.");
   const today = karachiToday();
-  const filters = parseOpeningsFilters(params, { today, defaultWhen: "now" });
+  const filters = parseOpeningsFilters(params, { today });
   if (!filters.country) return refuse(400, "Choose a country first.");
   const input = await loadOpeningsInput(supabase, filters);
   const report = buildOpeningsReport(input, filters, { preparedOn: day(today) ?? today, preparedBy: staff?.full_name ?? null, today });

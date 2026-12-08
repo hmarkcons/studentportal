@@ -171,7 +171,7 @@ export default async function UniversityDetailPage(props: PageProps<"/setup/univ
             kind="open"
             chooseKind
             countries={[]}
-            initial={blankOpeningsFilters(today, "now", university.destination_id as string, [id])}
+            initial={blankOpeningsFilters(today, university.destination_id as string, [id])}
             universities={[]}
             months={monthOptions(today)}
             lockUniversity={{ id, name: university.name as string }}

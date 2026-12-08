@@ -147,7 +147,7 @@ export function ProgramRoundsFields({
       <p className="mb-1 text-[11px] font-medium text-muted">
         Intake rounds
         <span className="ml-1 font-normal">
-          — a programme can run several. Each round has its own course start and its own last date to apply: a date,
+          — a programme can run several. Each round has the day applications open and its own last date to apply: a date,
           or words such as &ldquo;Rolling&rdquo;.
         </span>
       </p>
@@ -168,7 +168,7 @@ export function ProgramRoundsFields({
             </label>
             <DateOrWords
               name="round_start_date"
-              label="Course starts"
+              label="Applications open"
               value={row.start}
               onChange={(start) => update(row.key, { start })}
             />

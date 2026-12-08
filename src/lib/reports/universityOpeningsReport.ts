@@ -3,12 +3,12 @@
 // month, or at any time; and the same report with, under each university, the
 // registered students who have applied there or are about to.
 //
-// "Open" comes from the catalogue's deadlines alone, as the office asked: a
-// round accepts applications from the day after the programme's round before
-// it closes until its own Apply by date. A programme's first round has no
-// earlier date on file, so it counts as open any time up to its deadline. A
-// round whose deadline is in words ("Rolling") cannot be judged, so it is
-// shown with those words wherever a round could be open, for staff to read.
+// "Open" comes from the catalogue's dates alone (2026-12-07): a round is open
+// from its start_date — the day its applications open, which the catalogue
+// once labelled "Course starts" — until its Apply by date. A round missing
+// either date, or with them in words ("Not yet published - expected
+// Mar-2027"), cannot be judged: it is listed under To check, after the open
+// ones, with what the catalogue says, and is never counted as open.
 //
 // The applications are each student's current intake only, Submitted (at or
 // past Application Submitted, an offer included) or To be submitted — the
@@ -66,10 +66,8 @@ export function monthOptions(today: string): { value: string; label: string }[] 
   return out;
 }
 
-export function parseOpeningsFilters(
-  params: URLSearchParams | Record<string, string | string[] | undefined>,
-  { today, defaultWhen }: { today: string; defaultWhen: OpeningsWhen }
-): OpeningsFilters {
+/** The filters from the address. Both reports start on Open now (2026-12-07). */
+export function parseOpeningsFilters(params: URLSearchParams | Record<string, string | string[] | undefined>, { today }: { today: string }): OpeningsFilters {
   const get = (k: string) => {
     const raw = params instanceof URLSearchParams ? params.get(k) : params[k];
     return ((Array.isArray(raw) ? raw[0] : raw) ?? "").trim();
@@ -89,15 +87,15 @@ export function parseOpeningsFilters(
   return {
     country: UUID.test(country) ? country.toLowerCase() : "",
     universities,
-    when: when in WHEN_LABELS ? (when as OpeningsWhen) : defaultWhen,
+    when: when in WHEN_LABELS ? (when as OpeningsWhen) : "now",
     month: MONTH.test(month) ? month : today.slice(0, 7),
     level: level in LEVEL_LABELS ? (level as ReportLevel) : "all",
   };
 }
 
-/** Nothing chosen yet, as a panel off the report page starts: this month, every level. */
-export function blankOpeningsFilters(today: string, when: OpeningsWhen, country = "", universities: string[] = []): OpeningsFilters {
-  return { country: country.toLowerCase(), universities: universities.map((u) => u.toLowerCase()), when, month: today.slice(0, 7), level: "all" };
+/** Nothing chosen yet, as a panel off the report page starts: open now, this month, every level. */
+export function blankOpeningsFilters(today: string, country = "", universities: string[] = []): OpeningsFilters {
+  return { country: country.toLowerCase(), universities: universities.map((u) => u.toLowerCase()), when: "now", month: today.slice(0, 7), level: "all" };
 }
 
 /** The filters as the address carries them, for the report page and its downloads. */
@@ -113,6 +111,7 @@ export function openingsQuery(f: OpeningsFilters): string {
 
 export type OpeningRound = {
   label: string | null;
+  /** The day applications open (program_intake_rounds.start_date). */
   startDate: string | null;
   deadline: string | null;
   startText: string | null;
@@ -121,49 +120,30 @@ export type OpeningRound = {
 };
 export type OpeningProgramme = { id: string; universityId: string; name: string; level: string | null; rounds: OpeningRound[] };
 
-/** A round with when it accepts applications: from the day after the round before it closes (null: no earlier date on file) to its deadline. */
-export type RoundWindow = OpeningRound & { from: string | null; kind: "dated" | "words" | "none" };
+/**
+ * How a round stands: open; to check (its dates do not say); not open yet;
+ * closed; nothing on file. Open now and Open in a month only ever see the
+ * first two — a round closed before the period or opening after it is left out.
+ */
+export type RoundKind = "open" | "check" | "later" | "closed" | "none";
+export type RoundStatus = { kind: RoundKind; label: string; tone: RowTone | null };
 
-const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-
-/** A programme's rounds, each with the window it accepts applications in. */
-export function roundWindows(rounds: readonly OpeningRound[]): RoundWindow[] {
-  const dated = rounds
-    .filter((r) => r.deadline)
-    .sort((a, b) => a.deadline!.localeCompare(b.deadline!) || a.sortOrder - b.sortOrder || (a.label ?? "").localeCompare(b.label ?? ""));
-  const out: RoundWindow[] = [];
-  // The last deadline before this one; two rounds closing the same day share a window.
-  let before: string | null = null;
-  let last: string | null = null;
-  for (const r of dated) {
-    if (last !== null && r.deadline! > last) before = last;
-    out.push({ ...r, from: before ? addDays(before, 1) : null, kind: "dated" });
-    last = r.deadline!;
+/** How a round stands in the period asked for; null when it is left out of it. */
+export function roundInPeriod(r: OpeningRound, when: OpeningsWhen, month: string, today: string): RoundStatus | null {
+  const opens = r.startDate;
+  const closes = r.deadline;
+  const { start, end } = when === "month" ? monthBounds(month) : { start: today, end: today };
+  if (closes && closes < start) return when === "any" ? { kind: "closed", label: "Closed", tone: "muted" } : null;
+  if (opens && opens > end) return when === "any" ? { kind: "later", label: `Opens ${day(opens) ?? opens}`, tone: null } : null;
+  if (opens && closes) {
+    if (when === "month") return { kind: "open", ...(closes <= end ? { label: `Closes in ${monthLabel(month)}`, tone: "warn" as const } : { label: "Open", tone: "good" as const }) };
+    return { kind: "open", ...deadlineStatus({ deadline: closes, deadlineText: null }, today) };
   }
-  for (const r of rounds) {
-    if (r.deadline) continue;
-    out.push({ ...r, from: null, kind: r.deadlineText?.trim() ? "words" : "none" });
-  }
-  return out;
-}
-
-/** Whether a round is in the period asked for, and how it stands then. */
-export function roundInPeriod(w: RoundWindow, when: OpeningsWhen, month: string, today: string): { in: boolean; label: string; tone: RowTone | null } {
-  if (w.kind === "none") return { in: when === "any", label: "No deadline on file", tone: "muted" };
-  if (w.kind === "words") return { in: true, label: w.deadlineText!.trim(), tone: null };
-  const to = w.deadline!;
-  if (when === "now") {
-    const open = (!w.from || w.from <= today) && today <= to;
-    return { in: open, ...deadlineStatus(w, today) };
-  }
-  if (when === "month") {
-    const { start, end } = monthBounds(month);
-    const open = (!w.from || w.from <= end) && to >= start;
-    return to <= end ? { in: open, label: `Closes in ${monthLabel(month)}`, tone: "warn" } : { in: open, label: "Open", tone: "good" };
-  }
-  // Any time: as it stands today. A later round not yet accepting is Upcoming, not Open.
-  if (w.from && w.from > today) return { in: true, label: `Opens ${day(w.from) ?? w.from}`, tone: null };
-  return { in: true, ...deadlineStatus(w, today) };
+  const deadlineWords = r.deadlineText?.trim();
+  const openWords = r.startText?.trim();
+  if (!closes && !deadlineWords && !opens && !openWords) return when === "any" ? { kind: "none", label: "No deadline on file", tone: "muted" } : null;
+  if (!closes) return { kind: "check", label: deadlineWords || "No deadline on file", tone: null };
+  return { kind: "check", label: openWords ? `Opens: ${openWords}` : "Opening date not on file", tone: null };
 }
 
 export type OpeningsInput = {
@@ -211,44 +191,46 @@ export function currentIntakeOnly<A extends { studentId: string; cycleId: string
   return applications.filter((a) => (a.cycleId ?? first.get(a.studentId) ?? null) === (current.get(a.studentId) ?? null));
 }
 
-type Shown = { u: DeadlineUniversity; rows: { w: RoundWindow; status: { label: string; tone: RowTone | null }; programmes: number; of: number }[]; programmeIds: Set<string> };
+type Line = { r: OpeningRound; s: RoundStatus; programmes: number };
+/** A university chosen, with its programmes at the level and its rounds in the period (the same round, across programmes, once). */
+type UniLines = { u: DeadlineUniversity; of: number; lines: Line[]; openProgrammes: number };
+
+const NO_ROUND: OpeningRound = { label: null, startDate: null, deadline: null, startText: null, deadlineText: null, sortOrder: 0 };
+/** Said before a university's name in the second section: its rounds whose dates do not say whether they are open. */
+export const TO_CHECK = "To check · ";
 
 const groupName = (u: DeadlineUniversity) =>
   [u.name, u.city, u.type ? (u.type === "public" ? "Public" : u.type === "private" ? "Private" : u.type) : null].filter(Boolean).join(" · ");
+const ofKind = (x: UniLines, kind: RoundKind) => x.lines.filter((l) => l.s.kind === kind);
 
-/** Each university chosen, with its rounds in the period (the same round, across programmes, once). */
-function universitiesInPeriod(input: OpeningsInput, f: OpeningsFilters, today: string): { chosen: DeadlineUniversity[]; shown: Shown[] } {
+function universitiesInPeriod(input: OpeningsInput, f: OpeningsFilters, today: string): { chosen: DeadlineUniversity[]; unis: UniLines[] } {
   const wanted = new Set(f.universities);
   const chosen = input.universities
     .filter((u) => wanted.size === 0 || wanted.has(u.id.toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
-  const shown: Shown[] = [];
+  const unis: UniLines[] = [];
   for (const u of chosen) {
     const own = input.programmes.filter((p) => p.universityId === u.id && atLevel(p.level, f.level));
     if (own.length === 0) continue;
-    const same = new Map<string, Shown["rows"][number]>();
-    const programmeIds = new Set<string>();
+    const same = new Map<string, Line>();
+    const openProgrammes = new Set<string>();
     for (const p of own) {
-      const windows = p.rounds.length ? roundWindows(p.rounds) : roundWindows([{ label: null, startDate: null, deadline: null, startText: null, deadlineText: null, sortOrder: 0 }]);
-      for (const w of windows) {
-        const status = roundInPeriod(w, f.when, f.month, today);
-        if (!status.in) continue;
-        programmeIds.add(p.id);
-        const key = [w.label ?? "", w.from ?? "", w.deadline ?? "", w.deadlineText ?? "", w.startDate ?? "", w.startText ?? ""].join("|");
+      for (const r of p.rounds.length ? p.rounds : [NO_ROUND]) {
+        const s = roundInPeriod(r, f.when, f.month, today);
+        if (!s) continue;
+        if (s.kind === "open") openProgrammes.add(p.id);
+        const key = [r.label ?? "", r.startDate ?? "", r.deadline ?? "", r.deadlineText ?? "", r.startText ?? ""].join("|");
         const at = same.get(key);
         if (at) at.programmes++;
-        else same.set(key, { w, status: { label: status.label, tone: status.tone }, programmes: 1, of: own.length });
+        else same.set(key, { r, s, programmes: 1 });
       }
     }
-    const rows = [...same.values()].sort(
-      (a, b) =>
-        (a.w.deadline ?? "9999").localeCompare(b.w.deadline ?? "9999") ||
-        a.w.sortOrder - b.w.sortOrder ||
-        (a.w.label ?? "").localeCompare(b.w.label ?? "")
+    const lines = [...same.values()].sort(
+      (a, b) => (a.r.deadline ?? "9999").localeCompare(b.r.deadline ?? "9999") || a.r.sortOrder - b.r.sortOrder || (a.r.label ?? "").localeCompare(b.r.label ?? "")
     );
-    if (rows.length) shown.push({ u, rows, programmeIds });
+    unis.push({ u, of: own.length, lines, openProgrammes: openProgrammes.size });
   }
-  return { chosen, shown };
+  return { chosen, unis };
 }
 
 function describe(input: OpeningsInput, f: OpeningsFilters, chosen: DeadlineUniversity[]): string {
@@ -257,12 +239,12 @@ function describe(input: OpeningsInput, f: OpeningsFilters, chosen: DeadlineUniv
   return [input.countryName ?? "Choose a country", unis, when, LEVEL_LABELS[f.level]].join(" · ");
 }
 
-const periodWord = (f: OpeningsFilters) => (f.when === "now" ? "Open now" : f.when === "month" ? `Open in ${monthLabel(f.month)}` : "With a round on file");
+const periodWord = (f: OpeningsFilters) => (f.when === "month" ? `Open in ${monthLabel(f.month)}` : "Open now");
 
 const OPEN_RULE =
-  "Open comes from the deadlines on file: a round accepts applications from the day after the programme's round before it closes (Accepting from) until its Apply by date. " +
-  "A programme's first round has no earlier date on file, so it counts as open any time up to its deadline (Accepting from shows —). " +
-  "A deadline written in words, such as Rolling, cannot be judged and is shown as written.";
+  "Open comes from the dates in the catalogue: a round is open from its Applications open date until its Apply by date" +
+  " (in a month: it opens by the month's last day and closes on or after its first). " +
+  "A round missing either date, or with them in words, cannot be judged: it is listed under To check with what the catalogue says, and not counted as open.";
 const OPEN_NOTE = `${OPEN_RULE} Each round is shown once per university, with how many of its programmes share it.`;
 
 const emptySaid = (input: OpeningsInput, f: OpeningsFilters) =>
@@ -270,54 +252,70 @@ const emptySaid = (input: OpeningsInput, f: OpeningsFilters) =>
     ? "Choose a country to see its universities."
     : f.when === "any"
       ? "None of the universities chosen has a programme at this level."
-      : `None of the universities chosen is open ${f.when === "now" ? "now" : `in ${monthLabel(f.month)}`}.`;
+      : `None of the universities chosen is open ${f.when === "now" ? "now" : `in ${monthLabel(f.month)}`}, and none has dates to check.`;
+
+/** Open now or in a month: the open universities, then those with rounds to check. Any time: every one. */
+function sections(unis: UniLines[], f: OpeningsFilters) {
+  if (f.when === "any") return { open: unis, check: [] as UniLines[] };
+  return { open: unis.filter((x) => ofKind(x, "open").length), check: unis.filter((x) => ofKind(x, "check").length) };
+}
 
 /** The universities open for applications, round by round. */
 export function buildOpeningsReport(input: OpeningsInput, f: OpeningsFilters, meta: { preparedOn: string; preparedBy: string | null; today: string }): TableReport {
-  const { chosen, shown } = universitiesInPeriod(input, f, meta.today);
+  const { chosen, unis } = universitiesInPeriod(input, f, meta.today);
+  const { open, check } = sections(unis, f);
   const rows: TableRow[] = [];
-  let closing = 0;
-  let words = 0;
-  for (const s of shown) {
-    for (const r of s.rows) {
-      if (r.status.tone === "warn" || r.status.tone === "bad") closing++;
-      if (r.w.kind === "words") words++;
+  const push = (x: UniLines, lines: Line[], prefix: string) => {
+    for (const l of lines) {
       rows.push({
-        group: groupName(s.u),
-        tone: r.status.tone,
+        group: `${prefix}${groupName(x.u)}`,
+        tone: l.s.tone,
         cells: {
-          round: r.w.label?.trim() || "—",
-          from: r.w.kind === "dated" ? (day(r.w.from) ?? "—") : "—",
-          applyBy: r.w.kind === "dated" ? (day(r.w.deadline) ?? "—") : (r.w.deadlineText?.trim() || "—"),
-          starts: day(r.w.startDate) ?? r.w.startText?.trim() ?? "—",
-          programmes: `${r.programmes} of ${r.of}`,
-          status: r.status.label,
+          round: l.r.label?.trim() || "—",
+          opens: day(l.r.startDate) ?? (l.r.startText?.trim() || "—"),
+          applyBy: day(l.r.deadline) ?? (l.r.deadlineText?.trim() || "—"),
+          programmes: `${l.programmes} of ${x.of}`,
+          status: l.s.label,
         },
       });
     }
+  };
+  if (f.when === "any") for (const x of open) push(x, x.lines, "");
+  else {
+    for (const x of open) push(x, ofKind(x, "open"), "");
+    for (const x of check) push(x, ofKind(x, "check"), TO_CHECK);
   }
-  const programmes = shown.reduce((n, s) => n + s.programmeIds.size, 0);
+
+  const openLines = open.flatMap((x) => ofKind(x, "open"));
+  const closing = openLines.filter((l) => l.s.tone === "warn" || l.s.tone === "bad").length;
+  const notOpen = chosen.length - new Set([...open, ...check].map((x) => x.u.id)).size;
+  const summary: TableReport["summary"] =
+    f.when === "any"
+      ? [
+          { label: "Universities chosen", value: String(chosen.length) },
+          { label: "Open now", value: String(unis.filter((x) => ofKind(x, "open").length).length), tone: "good" },
+          { label: "Programmes", value: String(unis.reduce((n, x) => n + x.of, 0)) },
+        ]
+      : [
+          { label: "Universities chosen", value: String(chosen.length) },
+          { label: periodWord(f), value: String(open.length), tone: "good" },
+          { label: "With dates to check", value: String(check.length) },
+          { label: "Not open", value: String(notOpen), tone: "muted" },
+          { label: "Programmes open", value: String(open.reduce((n, x) => n + x.openProgrammes, 0)) },
+          { label: f.when === "now" ? "Closing within 30 days" : `Closing in ${monthLabel(f.month)}`, value: String(closing), tone: "warn" },
+        ];
   return {
     title: "Universities open for applications",
     filters: describe(input, f, chosen),
     preparedOn: meta.preparedOn,
     preparedBy: meta.preparedBy,
-    summary: [
-      { label: "Universities chosen", value: String(chosen.length) },
-      { label: periodWord(f), value: String(shown.length), tone: "good" },
-      ...(f.when === "any" ? [] : [{ label: "Not open then", value: String(chosen.length - shown.length), tone: "muted" as const }]),
-      { label: "Programmes", value: String(programmes) },
-      ...(f.when === "now" ? [{ label: "Closing within 30 days", value: String(closing), tone: "warn" as const }] : []),
-      ...(f.when === "month" ? [{ label: `Closing in ${monthLabel(f.month)}`, value: String(closing), tone: "warn" as const }] : []),
-      ...(words ? [{ label: "Dates in words", value: String(words) }] : []),
-    ],
+    summary,
     columns: [
       { key: "round", header: "Round / call", width: 1.4 },
-      { key: "from", header: "Accepting from", width: 1.2 },
-      { key: "applyBy", header: "Apply by", width: 1.2 },
-      { key: "starts", header: "Course starts", width: 1.2 },
+      { key: "opens", header: "Applications open", width: 1.3 },
+      { key: "applyBy", header: "Apply by", width: 1.3 },
       { key: "programmes", header: "Programmes", width: 0.9 },
-      { key: "status", header: "Status", width: 1.4 },
+      { key: "status", header: "Status", width: 1.5 },
     ],
     rows,
     empty: emptySaid(input, f),
@@ -326,28 +324,28 @@ export function buildOpeningsReport(input: OpeningsInput, f: OpeningsFilters, me
 }
 
 /** How a university stands in the period, said once on its heading. */
-function standing(s: Shown | undefined, f: OpeningsFilters, today: string): string {
-  if (!s) return f.when === "any" ? "No programme at this level" : "Not open then";
-  const dated = s.rows.filter((r) => r.w.kind === "dated");
-  const next = (list: typeof dated) => list.map((r) => r.w.deadline!).sort()[0];
-  if (f.when === "now") return dated.length ? `Open now · next Apply by ${day(next(dated))}` : "Open now · dates in words";
-  if (f.when === "month") {
-    const { start } = monthBounds(f.month);
-    const upcoming = dated.filter((r) => r.w.deadline! >= start);
-    return upcoming.length ? `Open in ${monthLabel(f.month)} · Apply by ${day(next(upcoming))}` : `Open in ${monthLabel(f.month)} · dates in words`;
+function standing(x: UniLines | undefined, f: OpeningsFilters): string {
+  if (!x) return "No programme at this level";
+  const open = ofKind(x, "open");
+  if (open.length) {
+    const next = day(open.map((l) => l.r.deadline!).sort()[0]);
+    return f.when === "month" ? `Open in ${monthLabel(f.month)} · Apply by ${next}` : `Open now · next Apply by ${next}`;
   }
-  const openNow = dated.filter((r) => (!r.w.from || r.w.from <= today) && r.w.deadline! >= today);
-  if (openNow.length) return `Open now · next Apply by ${day(next(openNow))}`;
-  const later = dated.filter((r) => r.w.deadline! >= today);
-  if (later.length) return `Opens later · next Apply by ${day(next(later))}`;
-  if (dated.length) return `Closed · last Apply by ${day(dated.map((r) => r.w.deadline!).sort().at(-1))}`;
-  return s.rows.some((r) => r.w.kind === "words") ? "Dates in words" : "No deadline on file";
+  const later = ofKind(x, "later");
+  if (later.length) return `Opens ${day(later.map((l) => l.r.startDate!).sort()[0])}`;
+  const [check] = ofKind(x, "check");
+  if (check) return check.r.deadline ? `${check.s.label} · Apply by ${day(check.r.deadline)}` : check.s.label;
+  const closed = ofKind(x, "closed");
+  if (closed.length) return `Closed · last Apply by ${day(closed.map((l) => l.r.deadline!).sort().at(-1))}`;
+  return "No deadline on file";
 }
 
 /**
  * The same universities, and under each the registered students who have
  * applied there or are about to: their current intake, Submitted or To be
  * submitted. A university with none says so, so the report shows every one.
+ * Open now or in a month, each university is listed once: with the open ones
+ * if it has an open round, else under To check.
  */
 export function buildUniversityApplicationsReport(
   input: OpeningsInput,
@@ -355,16 +353,20 @@ export function buildUniversityApplicationsReport(
   f: OpeningsFilters,
   meta: { preparedOn: string; preparedBy: string | null; today: string }
 ): TableReport {
-  const { chosen, shown } = universitiesInPeriod(input, f, meta.today);
-  const shownBy = new Map(shown.map((s) => [s.u.id, s]));
-  // Every university chosen at any time; only those open in the period otherwise.
-  const listed = f.when === "any" ? chosen.filter((u) => input.programmes.some((p) => p.universityId === u.id && atLevel(p.level, f.level)) || applications.some((a) => a.universityId === u.id)) : shown.map((s) => s.u);
+  const { chosen, unis } = universitiesInPeriod(input, f, meta.today);
+  const linesOf = new Map(unis.map((x) => [x.u.id, x]));
+  const { open, check } = sections(unis, f);
+  const checkOnly = check.filter((x) => !open.includes(x));
+  const listed: { u: DeadlineUniversity; prefix: string }[] =
+    f.when === "any"
+      ? chosen.filter((u) => linesOf.has(u.id) || applications.some((a) => a.universityId === u.id)).map((u) => ({ u, prefix: "" }))
+      : [...open.map((x) => ({ u: x.u, prefix: "" })), ...checkOnly.map((x) => ({ u: x.u, prefix: TO_CHECK }))];
   const rows: TableRow[] = [];
   let submitted = 0;
   let pending = 0;
   const students = new Set<string>();
-  for (const u of listed) {
-    const group = `${groupName(u)} — ${standing(shownBy.get(u.id), f, meta.today)}`;
+  for (const { u, prefix } of listed) {
+    const group = `${prefix}${groupName(u)} — ${standing(linesOf.get(u.id), f)}`;
     const here = applications
       .filter((a) => a.universityId === u.id && (f.level === "all" || atLevel(a.level, f.level)))
       .map((a) => ({ a, category: appCategory(a.stage, input.pipeline) }))
@@ -408,7 +410,12 @@ export function buildUniversityApplicationsReport(
     preparedBy: meta.preparedBy,
     summary: [
       { label: "Universities", value: String(listed.length) },
-      ...(f.when === "any" ? [] : [{ label: periodWord(f), value: String(shown.length), tone: "good" as const }]),
+      ...(f.when === "any"
+        ? []
+        : [
+            { label: periodWord(f), value: String(open.length), tone: "good" as const },
+            { label: "With dates to check", value: String(checkOnly.length) },
+          ]),
       { label: "Applications", value: String(submitted + pending) },
       { label: "Submitted", value: String(submitted), tone: "good" },
       { label: "To be submitted", value: String(pending), tone: "warn" },

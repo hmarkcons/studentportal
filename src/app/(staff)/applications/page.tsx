@@ -84,7 +84,7 @@ export default async function ApplicationsPage() {
             description="A country's universities — all, one or several — how each stands for applications now or in a month, and the registered students who have applied there or are about to. As PDF or Excel."
             kind="applications"
             countries={reportCountries}
-            initial={blankOpeningsFilters(today, "any")}
+            initial={blankOpeningsFilters(today)}
             universities={[]}
             months={monthOptions(today)}
           />

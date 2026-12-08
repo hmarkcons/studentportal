@@ -380,7 +380,7 @@ export default async function StudentsPage(props: { searchParams: Promise<Record
             description="A country's universities — all, one or several — how each stands for applications now or in a month, and the registered students who have applied there or are about to. As PDF or Excel."
             kind="applications"
             countries={reportCountries}
-            initial={blankOpeningsFilters(karachiToday(), "any")}
+            initial={blankOpeningsFilters(karachiToday())}
             universities={[]}
             months={reportMonths(karachiToday())}
           />
