@@ -68,7 +68,7 @@ const FILE_BOX =
   "w-72 cursor-pointer rounded-md border-2 border-dashed border-primary bg-primary/10 p-1.5 text-xs text-ink hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-60 file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary-ink";
 
 /** How many --doc-N colours there are (globals.css). */
-const DOC_COLOURS = 4;
+const DOC_COLOURS = 2;
 
 /** Each document a card with a coloured edge, so where one ends and the next begins shows in the dark theme too. */
 const DOC_CARD = "rounded-lg border border-l-4 border-border border-l-[var(--doc)] bg-card";

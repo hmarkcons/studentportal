@@ -31,12 +31,10 @@
   --chart-4: #7c3aed;
   --chart-5: #e11d48;
   --chart-6: #64748b;
-  /* The documents checklist's heading colours, taken in turn. Never green,
+  /* The documents checklist's two heading colours, turn about. Never green,
      amber or red: those say a document's status. */
   --doc-1: #2563eb;
-  --doc-2: #7c3aed;
-  --doc-3: #0e7490;
-  --doc-4: #be185d;
+  --doc-2: #9333ea;
   /* The student portal's gradients: the brand green deepening to teal, and a
      blue-violet for what runs beside it (a backup country). Deep enough at
      the light end for white text to read: about 4:1 against #22936f. */
@@ -87,9 +85,7 @@
   --chart-5: #fb7185;
   --chart-6: #94a3b8;
   --doc-1: #60a5fa;
-  --doc-2: #a78bfa;
-  --doc-3: #22d3ee;
-  --doc-4: #f472b6;
+  --doc-2: #c084fc;
   --hero-from: #1f8163;
   --hero-via: #196c59;
   --hero-to: #114a45;
