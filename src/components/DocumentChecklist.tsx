@@ -63,21 +63,50 @@ export type DocRow = {
   receiptsShown?: boolean;
 };
 
+/** The file chooser as a place to upload: a dashed box with a solid button in it. */
+const FILE_BOX =
+  "w-72 cursor-pointer rounded-md border-2 border-dashed border-primary bg-primary/10 p-1.5 text-xs text-ink hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-60 file:mr-2 file:cursor-pointer file:rounded file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary-ink";
+
+/** How many --doc-N colours there are (globals.css). */
+const DOC_COLOURS = 4;
+
+/** Each document a card with a coloured edge, so where one ends and the next begins shows in the dark theme too. */
+const DOC_CARD = "rounded-lg border border-l-4 border-border border-l-[var(--doc)] bg-card";
+
+function docColour(index: number) {
+  return { "--doc": `var(--doc-${(index % DOC_COLOURS) + 1})` } as React.CSSProperties;
+}
+
+/** A document's name on a bar of its colour, with whatever acts on the document itself at the right. */
+function DocHeading({ number, name, children }: { number?: string; name: string; children?: React.ReactNode }) {
+  return (
+    <div
+      className="flex items-center gap-2 rounded-tr-lg bg-[color-mix(in_srgb,var(--doc)_18%,var(--card))] px-3 py-2"
+      data-document-heading
+    >
+      <p className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">
+        {number && (
+          <span className="mr-2 inline-block rounded bg-[var(--doc)] px-1.5 py-0.5 font-mono text-xs text-[var(--card)]">{number}</span>
+        )}
+        {name}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 /**
  * An application's fee receipts (0365), as the Documents tab shows them: to
  * open, never to change here. They are filed, removed and shown to the
  * student on their application, by Processing.
  */
-function FeeReceiptRow({ doc, studentId, number }: { doc: DocRow; studentId: string; number?: string }) {
+function FeeReceiptRow({ doc, studentId, number, colour }: { doc: DocRow; studentId: string; number?: string; colour: number }) {
   const files = doc.files ?? [];
   return (
-    <div id={`doc-${doc.id}`} className="flex flex-col gap-2 py-3" data-document-row={doc.id} data-fee-receipt-row>
-      <div>
-        <p className="text-sm text-ink">
-          {number && <span className="mr-1.5 font-mono text-xs text-muted">{number}</span>}
-          {doc.name ?? "Application fee receipt"}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+    <div id={`doc-${doc.id}`} className={DOC_CARD} style={docColour(colour)} data-document-row={doc.id} data-fee-receipt-row>
+      <DocHeading number={number} name={doc.name ?? "Application fee receipt"} />
+      <div className="flex flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone={DOCUMENT_STATUS_TONE[doc.status] ?? "neutral"}>{DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status.replace("_", " ")}</Badge>
           {files.length > 1 && <span className="text-xs text-muted">{files.length} files</span>}
           {doc.receiptsShown !== undefined && (
@@ -86,7 +115,6 @@ function FeeReceiptRow({ doc, studentId, number }: { doc: DocRow; studentId: str
             </span>
           )}
         </div>
-      </div>
       {files.length > 0 && (
         <ul className="flex flex-col gap-1.5" data-document-files>
           {files.map((f) => {
@@ -119,6 +147,7 @@ function FeeReceiptRow({ doc, studentId, number }: { doc: DocRow; studentId: str
           Add, remove or show them to the student on the application &rarr;
         </Link>
       )}
+      </div>
     </div>
   );
 }
@@ -250,6 +279,7 @@ function UploadRow({
   studentId,
   revalidateTo,
   number,
+  colour,
   canManage,
   guide = null,
   focused = false,
@@ -266,6 +296,8 @@ function UploadRow({
   /** Position within the whole checklist, e.g. "2.3" for the third document
    *  of the second section. */
   number?: string;
+  /** Its place in its section, which picks its colour. */
+  colour: number;
 }) {
   const action = uploadDocument.bind(null, doc.id, studentId, revalidateTo);
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -293,22 +325,37 @@ function UploadRow({
     // overflowed exactly where room is tightest.
     <div
       id={`doc-${doc.id}`}
-      className={`waiting-target flex flex-col gap-2 py-3${focused ? " px-2" : ""}`}
+      className={`waiting-target ${DOC_CARD}`}
+      style={docColour(colour)}
       data-document-row={doc.id}
       data-focused={focused || undefined}
     >
-    <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+    <DocHeading number={number} name={doc.name ?? doc.category ?? "Document"}>
+      {canManage && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={remove}
+          disabled={del.pending}
+          pending={del.pending}
+          title="Remove this requirement from the checklist"
+          aria-label="Remove requirement"
+          status={{ state: del.state, label: "Removed.", showError: true }}
+        >
+          <Trash2 aria-hidden className="h-4 w-4 shrink-0" />
+        </Button>
+      )}
+    </DocHeading>
+    <div className="flex flex-col gap-2 p-3">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
       <div className="min-w-[180px] flex-1">
-        <p className="text-sm text-ink">
-          {number && <span className="mr-1.5 font-mono text-xs text-muted">{number}</span>}
-          {doc.name ?? doc.category ?? "Document"}
-        </p>
         {guide?.note && (
-          <p className="mt-0.5 text-xs text-muted" data-guide-note>
+          <p className="mb-1 text-xs text-muted" data-guide-note>
             {guide.note}
           </p>
         )}
-        <div className="mt-1 flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone={DOCUMENT_STATUS_TONE[doc.status] ?? "neutral"}>{DOCUMENT_STATUS_LABELS[doc.status] ?? doc.status.replace("_", " ")}</Badge>
           {doc.deadline && <span className="text-xs text-muted">Due {formatDateOnly(doc.deadline)}</span>}
           {files.length > 1 && <span className="text-xs text-muted">{files.length} files</span>}
@@ -343,7 +390,7 @@ function UploadRow({
 
       <form action={formAction} className="flex flex-col gap-1" data-document-upload>
         <div className="flex flex-wrap items-start gap-2">
-          <FileField multiple hint="Any file type" onChange={(s) => setReady(Boolean(s.file))} />
+          <FileField multiple hint="Any file type" inputClassName={FILE_BOX} onChange={(s) => setReady(Boolean(s.file))} />
           <Button
             type="submit"
             pending={pending}
@@ -361,24 +408,6 @@ function UploadRow({
             : "Uploaded one at a time, each is kept as a file of its own."}
         </p>
       </form>
-
-      {canManage && (
-        <div className="flex flex-wrap items-center gap-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={remove}
-            disabled={del.pending}
-            pending={del.pending}
-            title="Remove this requirement from the checklist"
-            aria-label="Remove requirement"
-            status={{ state: del.state, label: "Removed.", showError: true }}
-          >
-            <Trash2 aria-hidden className="h-4 w-4 shrink-0" />
-          </Button>
-        </div>
-      )}
       {state?.error && <p className="text-xs text-danger">{state.error}</p>}
     </div>
       {guide && hasMore && guideOpen && (
@@ -393,6 +422,7 @@ function UploadRow({
           </p>
         </div>
       )}
+    </div>
     </div>
   );
 }
@@ -672,10 +702,10 @@ export function DocumentChecklist({
                   open={openSections[section.key] ?? false}
                   onToggle={() => setOpenSections((prev) => ({ ...prev, [section.key]: !prev[section.key] }))}
                 >
-                  <div className="flex flex-col divide-y divide-border">
+                  <div className="flex flex-col gap-4 py-4">
                     {section.docs.map((doc, j) =>
                       doc.category === FEE_RECEIPT_CATEGORY ? (
-                        <FeeReceiptRow key={doc.id} doc={doc} studentId={studentId} number={`${n}.${j + 1}`} />
+                        <FeeReceiptRow key={doc.id} doc={doc} studentId={studentId} number={`${n}.${j + 1}`} colour={j} />
                       ) : (
                         <UploadRow
                           key={doc.id}
@@ -683,6 +713,7 @@ export function DocumentChecklist({
                           studentId={studentId}
                           revalidateTo={revalidateTo}
                           number={`${n}.${j + 1}`}
+                          colour={j}
                           canManage={canManage}
                           guide={guides[doc.id] ?? null}
                           focused={doc.id === focusDocId}
@@ -690,7 +721,7 @@ export function DocumentChecklist({
                       )
                     )}
                     {section.docs.length === 0 && (
-                      <p className="py-3 text-xs text-muted">Nothing required here yet.</p>
+                      <p className="text-xs text-muted">Nothing required here yet.</p>
                     )}
                   </div>
                   {/* Receipts - Universities holds only what is filed on an application. */}
